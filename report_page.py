@@ -282,6 +282,12 @@ class ReportPage:
 
     def summary(self):
         narrative = self.report.get("narrative")
+        if self.fleet and not narrative:
+            error = self.report.get("error")
+            if not error:
+                return ""
+            return (f'<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">The run '
+                    f'stopped early: {escape(error)}.</p></section>')
         unfinished = ("some pages may not have been checked" if self.fleet
                       else "some items may not have been reviewed")
         text = escape(narrative) if narrative else f"The orchestrator stopped before it wrote a summary, so {unfinished}."

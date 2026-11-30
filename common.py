@@ -94,20 +94,18 @@ class OrchestratorConfig(Section):
     max_missing_listed: int  # how many of the pages and items still to do a rejected report lists
 
 class FleetConfig(Section):
-    folder: Path  # coordinator.md, the orchestrator's prompt, and <agent>.md, each agent's definition
+    folder: Path  # coordinator.md, the coordinator's prompt, and <agent>.md, each agent's definition
     skills: Path  # <agent>/<skill>/SKILL.md, each agent's skills
-    agents: list[str]  # the agents the orchestrator can use, by file name, in the order its prompt lists them
-    max_requests: int  # the orchestrator's model calls in a run
-    pages_per_call: int  # the most pages run_static_check takes at once
-    tasks_per_call: int  # the most tasks delegate takes at once
+    agents: list[str]  # the agents the coordinator can plan, by file name, in the order its prompt lists them
+    max_requests: int  # the coordinator's model calls for its plan
+    parallel_tasks: int  # agent tasks run at once; above 1, what pages share is judged on each of them
+    checkpoints: Path  # the SQLite file the executor saves its checkpoints in
     batch_size: int  # the most links, images or axe-core items one agent run checks; a task with more has more runs
     max_output_tokens: int  # --max-output-tokens' default: the most tokens an agent may write per turn, thinking included
     timeout_s: float  # how long an agent's request may take before it is dropped; the run then fails, it isn't resent
     page_text_words: int  # how many words of the page's text get_text_sample returns per call
     section_words: int  # how many words of the text under each heading get_headings returns
     part_words: int  # how many words of each passage with a lang of its own get_page_meta returns
-    max_reason_chars: int  # how much of an agent's reason delegate shows the orchestrator
-    max_missing_listed: int  # how many agents and static checks still to run a rejected report lists
 
 class CrawlConfig(Section):
     folder: Path

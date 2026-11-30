@@ -13,6 +13,7 @@ wheels/
 node_modules/
 reports/
 crawls/
+checkpoints/
 .logfire/
 papers/*.pdf
 papers/notes
