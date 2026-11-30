@@ -18,3 +18,5 @@ papers/*.pdf
 papers/notes
 slm-vs-llm.csv
 logs/
+pde-slides/
+papers/*/
