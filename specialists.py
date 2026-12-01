@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from agent import ModelUnavailable, run_agent_async
 from analyzers.accessibility import AccessibilityAnalyzer
 from analyzers.links import LinkAnalyzer
-from common import CONFIG, IMPACTS, Impact, Verdict, read_skill, skill_files, skill_instructions, trace_to_logfire
+from common import CONFIG, IMPACTS, Impact, Verdict, read_skill, skill_files, skill_instructions, start_tracing
 from toolkits import TOOLKITS, element_id
 from tools.axe import wcag_number
 from tools.links import remember_results
@@ -592,7 +592,7 @@ def task_status(runs):
     return "partly answered"  # some parts were answered, and some weren't
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     agents = {agent.key: agent for agent in AGENTS.values()}
     parser = argparse.ArgumentParser(description="Run one of the fleet's agents on one page and print its findings.")
     parser.add_argument("agent", choices=agents, help="which agent, by its file's name")

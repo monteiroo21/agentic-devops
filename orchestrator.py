@@ -12,7 +12,7 @@ from agent import SkillTools, run_agent
 from analyzers.accessibility import HELP_URL_FOR_RULE, WCAG_FOR_RULE, AccessibilityAnalyzer
 from analyzers.links import LinkAnalyzer
 from common import (CONFIG, IMPACTS, VERDICT_SEVERITY, AgentReport, Verdict, docstring_with, read_prompt,
-                    report_fields, report_path, skills_prompt, trace_to_logfire)
+                    report_fields, report_path, skills_prompt, start_tracing)
 from crawl import crawl_settings, crawl_site, load_or_crawl, save_crawl
 from report_page import report_page
 from tools.browser import screenshot
@@ -742,7 +742,7 @@ def parse_args():
     return args
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     args = parse_args()
     remember_results()  # each URL is checked once, however many pages link to it
     orchestrator = Orchestrator(args)

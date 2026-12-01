@@ -1,4 +1,5 @@
 import argparse
+import os
 import re
 import time
 from collections import Counter
@@ -11,15 +12,15 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, model_validator
 from chat_backends import make_model
-import logfire
+from langfuse import get_client
+from pydantic_ai import Agent
 
 load_dotenv()
 
-def trace_to_logfire():
-    # the analyzers' model calls and HTTP requests, sent to Logfire when a token is set; the crawler doesn't call this
-    logfire.configure(send_to_logfire="if-token-present")
-    logfire.instrument_pydantic_ai()
-    logfire.instrument_httpx()
+def start_tracing():
+    if os.getenv("LANGFUSE_PUBLIC_KEY"):
+        get_client()
+        Agent.instrument_all()
 
 CONFIG_PATH = Path(__file__).parent / "config.yaml"
 

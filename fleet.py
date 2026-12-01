@@ -4,9 +4,10 @@ import time
 from argparse import Namespace
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+from langfuse import propagate_attributes
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from agent import ModelUnavailable
-from common import CONFIG, trace_to_logfire
+from common import CONFIG, start_tracing
 from executor.context import Context
 from executor.graph import build_graph
 from executor.workspace import Workspace
@@ -82,15 +83,15 @@ async def run(args, thread_id):
         if saved is not None:
             context.workspace.restore(saved)
         try:
-            # sync: a step's checkpoint is saved before the next step starts
-            await graph.ainvoke(inputs, config, context=context, durability="sync")
+            with propagate_attributes(session_id=thread_id):
+                await graph.ainvoke(inputs, config, context=context, durability="sync")
         except ModelUnavailable as error:
             print(f"\n=====The run stopped, as the agents' model can't be used: {error}=====\n{resume_hint(thread_id)}")
             return
     print(f"=====Checkpoints saved in {FLEET.checkpoints}, as thread {thread_id}=====")
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     args = parse_args()
     remember_results()  # each URL is checked once, however many pages link to it
     thread_id = args.resume or f"fleet-{datetime.now():%Y%m%d-%H%M%S}"

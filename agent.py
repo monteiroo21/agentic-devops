@@ -12,7 +12,7 @@ from pydantic_ai.capabilities import ProcessHistory
 from analyzers import ANALYZERS
 from chat_backends import read_response
 from common import (CONFIG, make_parser, model_and_settings, model_name, parse_args, report_fields, report_path,
-                    skill_files, skill_instructions, skills_prompt, trace_to_logfire)
+                    skill_files, skill_instructions, skills_prompt, start_tracing)
 
 class SkillTools:
     def __init__(self, skills):
@@ -243,7 +243,7 @@ async def run_agent_async(args, system_prompt, user_prompt, tools, submission, r
     return submitted, usage
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     args = parse_args(make_parser("Find problems on a web page with an agent that calls the tools itself and hands "
                                   "in one report.", ANALYZERS))
     analyzer = ANALYZERS[args.analyzer](args)
