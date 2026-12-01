@@ -12,3 +12,4 @@ class Context:
     thread_id: str  # the run's id in the checkpoints
     started_at: str
     start: float  # perf_counter at the start, for the report's durations
+    resumed: bool = False  # whether it goes on with a run that stopped, so the durations only count this process

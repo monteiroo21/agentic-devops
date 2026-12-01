@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import copy
 import json
 import re
 import time
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
-from agent import run_agent_async
+from agent import ModelUnavailable, run_agent_async
 from analyzers.accessibility import AccessibilityAnalyzer
 from analyzers.links import LinkAnalyzer
 from common import CONFIG, IMPACTS, Impact, Verdict, read_skill, skill_files, skill_instructions, trace_to_logfire
@@ -320,6 +321,11 @@ class PageWork:
         # the page of the site the browser ended on instead of this one, which is checked on its own
         return self.analyzers["accessibility"].lands_on
 
+    def for_part(self):
+        part = copy.copy(self)
+        part.questions = Questions(None, lambda skill, ids: skill, None, self.url)
+        return part
+
 @dataclass
 class Run:
     task: str
@@ -518,7 +524,7 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         task_prompt(run, toolkit),
         toolkit.offered_tools() + [toolkit.record_tool(AgentFinding)], SubmitFindings, review,
         reject, request_limit=agent.max_steps, output_name="submit_findings", text_submission=True,
-        cut_off_message=CUT_OFF_MESSAGE, read_reply=read_reply, stuck=lambda: toolkit.stuck)
+        cut_off_message=CUT_OFF_MESSAGE, read_reply=read_reply, stuck=lambda: toolkit.stuck, raise_unavailable=True)
     run.usage = usage
     if submitted is None:
         run.error = toolkit.stuck or "it stopped before it handed in all its findings"
@@ -526,13 +532,17 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         run.status = "failed"
         run.error = run.error or "none of its findings could be accepted"
     elif len(run.answers) < len(run.expected):
-        run.status = "partly answered"  # the orchestrator can send the task again for the rest
+        run.status = "partly answered"
     run.findings = [finding(run, work, pair, answer) for pair, answer in run.answers.items()]
 
     questions = work.questions
     questions.answers.by_id.update({element_id(*pair): answer for pair, answer in run.answers.items()})
     questions.answers.omitted.update(element_id(*pair)
                                      for pair in (run.first_missing if run.first_missing is not None else run.expected))
+
+def page_parts(toolkit, ids):
+    size = FLEET.batch_size if toolkit.batched else len(ids)
+    return [ids[start:start + size] for start in range(0, len(ids), size)]
 
 async def run_task(agent, work, skill_names, task_id):
     skills = [agent.skills[name] for name in skill_names]
@@ -556,8 +566,7 @@ async def run_task(agent, work, skill_names, task_id):
         work.questions.record()
         return [new_run(status="nothing new" if toolkit.total else "nothing to check", known=toolkit.total,
                         collect_s=collect_s)]
-    size = FLEET.batch_size if toolkit.batched else len(ids)
-    batches = [ids[start:start + size] for start in range(0, len(ids), size)]
+    batches = page_parts(toolkit, ids)
     runs = []
     for number, batch in enumerate(batches, 1):
         run = new_run(batch=f"{number} of {len(batches)}" if len(batches) > 1 else None,
@@ -610,7 +619,10 @@ def main():
     remember_results()
     work = PageWork(lambda check: page_args(check, args.url, args.backend, args.model, args.no_think,
                                             args.max_output_tokens))
-    runs = asyncio.run(run_task(agent, work, list(dict.fromkeys(args.skills or agent.skills)), "t1"))
+    try:
+        runs = asyncio.run(run_task(agent, work, list(dict.fromkeys(args.skills or agent.skills)), "t1"))
+    except ModelUnavailable as error:
+        raise SystemExit(f"=====The agent's model can't be used: {error}=====")
     print(f"\n====={agent.name} on {args.url}: {task_status(runs)}=====")
     for run in runs:
         for found in run.findings:

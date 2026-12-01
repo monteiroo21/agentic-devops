@@ -71,13 +71,33 @@ def cut_off(error):
     return (isinstance(error, ModelHTTPError) and error.status_code == 500
             and ("unexpected end of json input" in text or "invalid tool call arguments" in text))
 
+class ModelUnavailable(Exception):
+    def __init__(self, error, transient):
+        super().__init__(str(error))
+        self.transient = transient  # whether trying again later may work, like a server that is starting
+
+def unavailable(error):
+    if isinstance(error, ModelHTTPError):
+        return {401: False, 403: False, 404: False, 429: True, 502: True, 503: True, 504: True}.get(error.status_code)
+    if not isinstance(error, ModelAPIError):
+        return None
+    causes, cause = [], error.__cause__
+    while cause is not None and len(causes) < 10:
+        causes.append(type(cause).__name__)
+        cause = cause.__cause__ or cause.__context__
+    if any("Timeout" in name for name in causes):
+        return None
+    if any(name in ("APIConnectionError", "ConnectError", "RemoteProtocolError") for name in causes):
+        return True
+    return None
+
 def run_agent(*args, **kwargs):
     return asyncio.run(run_agent_async(*args, **kwargs))
 
 async def run_agent_async(args, system_prompt, user_prompt, tools, submission, review, reject, toolsets=(),
                           session=None, request_limit=CONFIG.agent.max_requests, process_history=None,
                           output_name="submit_report", text_submission=False, cut_off_message=None,
-                          read_reply=None, stuck=None):
+                          read_reply=None, stuck=None, raise_unavailable=False):
     model, settings = model_and_settings(args)
     name = model_name(args)
     limits = CONFIG.agent
@@ -211,6 +231,8 @@ async def run_agent_async(args, system_prompt, user_prompt, tools, submission, r
     try:
         submitted = await run()
     except (UnexpectedModelBehavior, UsageLimitExceeded, ModelAPIError) as e:
+        if raise_unavailable and (transient := unavailable(e)) is not None:
+            raise ModelUnavailable(e, transient) from e
         print(f"=====The run stopped: {e}=====")
         submitted = None
 

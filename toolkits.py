@@ -63,6 +63,7 @@ class Toolkit:
         self.order = []  # every item id, in page order
         self.needs = {}  # by item id: the skills it still needs an answer for
         self.total = 0  # the (item, skill) pairs on the page, the ones answered on earlier pages included
+        self.asked = []  # every (item id, skill, what the agent is shown, what the report keeps, judged on its own)
         self.run = None
         self.batch = []  # the ids of the items the current run checks
         self.keep = None
@@ -88,6 +89,7 @@ class Toolkit:
         found = self.skills[skill]
         about = {"category": found.category, "wcag": found.wcag_tags, "help_url": found.help_url}
         elements = [(element_id(item_id, skill), shown, {**about, **kept}) for item_id, shown, kept in entries]
+        self.asked += [(item_id, skill, shown, {**about, **kept}, not page_only) for item_id, shown, kept in entries]
         for item_id, _, _ in entries:
             if item_id not in self.order:
                 self.order.append(item_id)

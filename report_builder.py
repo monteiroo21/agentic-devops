@@ -2,12 +2,12 @@ import time
 from collections import Counter
 from pydantic import BaseModel
 from catalogue import STATIC_CHECKS, UNITS, names_to_units
-from common import report_fields, report_path
+from common import report_fields, report_path, without
 from orchestrator import CHECKS, PageResult, SiteReport
 from report_page import report_page
-from specialists import AGENTS, USAGE
+from specialists import AGENTS, USAGE, RatedVerdict
 from tools.links import check_url
-from workflow import Questions, page_report
+from workflow import Memory, Questions, page_report
 
 RAN = ("checked", "nothing to check", "nothing new", "lands on another page")  # a run that needn't be repeated
 # a link one skill failed isn't reported again by a later one, as when they ran one after the other on a page
@@ -22,6 +22,7 @@ class FleetReport(SiteReport):
     mode: str = "fleet"
     request: str  # what the user asked for
     thread_id: str  # the run's id in the checkpoints
+    resumed: bool = False  # whether the run stopped and was resumed: its durations then only count the last process
     error: str | None = None  # why the run stopped early, like when the coordinator handed in no plan
     plan: dict | None  # the coordinator's ExecutionPlan
     worker_backend: str = "ollama"  # where the agents' model ran: ollama on this machine, or gemini in the cloud
@@ -32,18 +33,45 @@ class FleetReport(SiteReport):
     static_check_runs: list[dict]  # every run of a static check on a page, in order
     agent_runs: list[dict]  # every agent run on a page, in order: a task, or a part of one
 
+def in_order(report):
+    return int(report["task"][1:]), int(report["part"].split(".")[1]) if report["part"] else 0
+
+def task_status(reports):
+    statuses = {report["status"] for report in reports}
+    if len(statuses) == 1:
+        return statuses.pop()
+    if not any(report["answers"] for report in reports):
+        return "failed"
+    return "partly answered"  # some parts were answered, and some weren't
+
+def memory_of(state, reports):
+    answers = {(report["page"], element): RatedVerdict.model_validate(answer)
+               for report in reports for element, answer in report["answers"].items()}
+    dropped = {(report["page"], element) for report in reports for element in report["dropped"]}
+    memory = Memory()
+    for key, item in state.get("items", {}).items():
+        asked = [(entry["page"], entry["element"]) for entry in item["asked"]]
+        if all(entry in dropped for entry in asked):
+            continue
+        answer = next((answers[entry] for entry in asked if entry in answers), None)
+        memory.items[key] = {**without(item, "owner", "asked"), "answer": answer}
+    return memory
+
 class ReportBuilder:
-    # the run's report: what ran comes from the graph's state, and what the tools and agents found from the workspace
     def __init__(self, state, context):
         self.state, self.context, self.workspace = state, context, context.workspace
-        reports = sorted(state.get("reports", []), key=lambda report: int(report["task"][1:]))
+        reports = sorted(state.get("reports", []), key=in_order)
         self.status = {}  # by (static check or skill, page id): how its run on that page ended
         for run in state.get("static_runs", []):
             self.status[(run["check"], run["page"])] = run["status"]
+        by_task = {}
         for report in reports:
-            for skill in report["skills"]:
-                self.status[(skill, report["page"])] = report["status"]
-        self.runs = [run for report in reports for run in report["runs"]]
+            by_task.setdefault(report["task"], []).append(report)
+        for task_reports in by_task.values():
+            for skill in task_reports[0]["skills"]:
+                self.status[(skill, task_reports[0]["page"])] = task_status(task_reports)
+        self.runs = [report["run"] for report in reports]
+        self.workspace.memory = memory_of(state, reports)
         plan = state.get("plan")
         self.left_out = [LeftOut(name=entry["name"], pages=["all"], reason=entry["reason"])
                          for entry in plan["left_out"]] if plan else []
@@ -168,6 +196,7 @@ class ReportBuilder:
             text_replies=usage["text_replies"],
             request=state["request"],
             thread_id=context.thread_id,
+            resumed=context.resumed,
             error=state.get("error"),
             plan=state.get("plan"),
             worker_backend=args.worker_backend,

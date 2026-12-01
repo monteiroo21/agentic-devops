@@ -100,6 +100,8 @@ class FleetConfig(Section):
     max_requests: int  # the coordinator's model calls for its plan
     parallel_tasks: int  # agent tasks run at once; above 1, what pages share is judged on each of them
     checkpoints: Path  # the SQLite file the executor saves its checkpoints in
+    model_attempts: int  # tries of a part whose model's server can't be reached, before the run stops
+    model_retry_wait_s: float  # the wait before the second try, doubled before each later one
     batch_size: int  # the most links, images or axe-core items one agent run checks; a task with more has more runs
     max_output_tokens: int  # --max-output-tokens' default: the most tokens an agent may write per turn, thinking included
     timeout_s: float  # how long an agent's request may take before it is dropped; the run then fails, it isn't resent

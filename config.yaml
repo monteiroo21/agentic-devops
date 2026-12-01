@@ -68,6 +68,8 @@ fleet:
   max_requests: 150
   parallel_tasks: 1  # one at a time on a CPU
   checkpoints: checkpoints/fleet.sqlite
+  model_attempts: 3
+  model_retry_wait_s: 10
   batch_size: 10
   max_output_tokens: 2000
   timeout_s: 1500

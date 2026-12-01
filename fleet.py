@@ -5,6 +5,7 @@ from argparse import Namespace
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from agent import ModelUnavailable
 from common import CONFIG, trace_to_logfire
 from executor.context import Context
 from executor.graph import build_graph
@@ -20,7 +21,7 @@ def parse_args():
                                                  "plans which static checks and agents run, then every page of the "
                                                  "site gets them. The agents are models that each own a few related "
                                                  "skills, small local ones by default, and their findings are final.")
-    parser.add_argument("url", help="the site's start page")
+    parser.add_argument("url", nargs="?", help="the site's start page")
     parser.add_argument("--request", default=DEFAULT_REQUEST,
                         help=f'what to check, in your own words (default "{DEFAULT_REQUEST}")')
     parser.add_argument("--model", help=f"the coordinator's Gemini model (default {CONFIG.models.gemini})")
@@ -40,7 +41,13 @@ def parse_args():
     parser.add_argument("--max-pages", type=int, default=CONFIG.crawl.max_pages,
                         help=f"the most pages the crawl requests, nearest the start page first "
                              f"(default {CONFIG.crawl.max_pages})")
+    parser.add_argument("--resume", metavar="THREAD_ID",
+                        help="go on with a run that stopped, by the thread id it printed, with that run's options")
     args = parser.parse_args()
+    if args.resume:
+        return args
+    if not args.url:
+        parser.error("give the site's start page, or --resume a run that stopped")
     if urlsplit(args.url).scheme not in ("http", "https") or not urlsplit(args.url).hostname:
         parser.error(f"the URL must start with http:// or https://, got {args.url!r}")
     if args.max_pages < 1:
@@ -49,25 +56,48 @@ def parse_args():
                                     args.max_output_tokens)
     return args
 
-async def run(args):
-    lead = Namespace(url=args.url, backend="gemini", model=args.model, no_think=False,
-                     max_output_tokens=CONFIG.ollama.max_output_tokens)
-    thread_id = f"fleet-{datetime.now():%Y%m%d-%H%M%S}"
-    context = Context(args=args, lead=lead, workspace=Workspace(args),
-                      slots=asyncio.Semaphore(FLEET.parallel_tasks), thread_id=thread_id,
-                      started_at=datetime.now(timezone.utc).isoformat(), start=time.perf_counter())
+def resume_hint(thread_id):
+    return f"=====The parts that finished are saved: go on with  uv run fleet.py --resume {thread_id}====="
+
+async def run(args, thread_id):
     FLEET.checkpoints.parent.mkdir(parents=True, exist_ok=True)
     async with AsyncSqliteSaver.from_conn_string(str(FLEET.checkpoints)) as checkpointer:
         graph = build_graph(checkpointer)
-        await graph.ainvoke({"request": args.request}, {"configurable": {"thread_id": thread_id}}, context=context,
-                            durability="sync")
+        config = {"configurable": {"thread_id": thread_id}}
+        inputs, saved = {"run": vars(args), "request": args.request}, None
+        if args.resume:
+            snapshot = await graph.aget_state(config)
+            if not snapshot.values:
+                raise SystemExit(f"There is no run {thread_id} in {FLEET.checkpoints}")
+            if not snapshot.next:
+                raise SystemExit(f"The run {thread_id} has finished: its report is {snapshot.values.get('report_path')}")
+            args, inputs, saved = Namespace(**snapshot.values["run"]), None, snapshot.values
+            print(f"=====Resuming {thread_id}, at {', '.join(snapshot.next)}=====")
+        lead = Namespace(url=args.url, backend="gemini", model=args.model, no_think=False,
+                         max_output_tokens=CONFIG.ollama.max_output_tokens)
+        context = Context(args=args, lead=lead, workspace=Workspace(args),
+                          slots=asyncio.Semaphore(FLEET.parallel_tasks), thread_id=thread_id,
+                          started_at=datetime.now(timezone.utc).isoformat(), start=time.perf_counter(),
+                          resumed=saved is not None)
+        if saved is not None:
+            context.workspace.restore(saved)
+        try:
+            # sync: a step's checkpoint is saved before the next step starts
+            await graph.ainvoke(inputs, config, context=context, durability="sync")
+        except ModelUnavailable as error:
+            print(f"\n=====The run stopped, as the agents' model can't be used: {error}=====\n{resume_hint(thread_id)}")
+            return
     print(f"=====Checkpoints saved in {FLEET.checkpoints}, as thread {thread_id}=====")
 
 def main():
     trace_to_logfire()
     args = parse_args()
     remember_results()  # each URL is checked once, however many pages link to it
-    asyncio.run(run(args))
+    thread_id = args.resume or f"fleet-{datetime.now():%Y%m%d-%H%M%S}"
+    try:
+        asyncio.run(run(args, thread_id))
+    except KeyboardInterrupt:
+        print(f"\n=====Stopped=====\n{resume_hint(thread_id)}")
 
 if __name__ == "__main__":
     main()
