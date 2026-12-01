@@ -7,6 +7,7 @@ import time
 from argparse import Namespace
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
@@ -337,6 +338,7 @@ class Run:
     lands_on: str | None = None
     error: str | None = None
     expected: list[tuple[str, str]] = field(default_factory=list)  # the (item id, skill) pairs it was given
+    shown: dict = field(default_factory=dict)  # by pair: what the tools showed the agent for it
     dropped: list[tuple[str, str]] = field(default_factory=list)  # pairs taken out of expected, made needless by a fail
     known: int = 0  # pairs left out of what it was given, since they were answered before
     answers: dict = field(default_factory=dict)  # by (item id, skill)
@@ -571,6 +573,7 @@ async def run_task(agent, work, skill_names, task_id):
     for number, batch in enumerate(batches, 1):
         run = new_run(batch=f"{number} of {len(batches)}" if len(batches) > 1 else None,
                       known=toolkit.total - pairs if number == 1 else 0, collect_s=collect_s if number == 1 else 0.0)
+        run.shown = {(item_id, skill): shown for item_id, skill, shown, *_ in toolkit.asked if item_id in batch}
         print(f"\n====={agent.name} on {work.url}, task {task_id}" + (f", part {run.batch}" if run.batch else "")
               + f": {len(batch)} item(s)=====")
         await run_batch(agent, work, skills, toolkit, run, batch)
@@ -607,6 +610,8 @@ def main():
     parser.add_argument("--max-output-tokens", type=int, default=FLEET.max_output_tokens,
                         help="ollama only: the most tokens the agent may write per turn, thinking included "
                              f"(default {FLEET.max_output_tokens})")
+    parser.add_argument("--save", type=Path, metavar="FILE",
+                        help="also write every answer, with what the agent was shown, to this JSON file for score.py")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in ("http", "https") or not urlsplit(args.url).hostname:
         parser.error(f"the URL must start with http:// or https://, got {args.url!r}")
@@ -619,10 +624,15 @@ def main():
     remember_results()
     work = PageWork(lambda check: page_args(check, args.url, args.backend, args.model, args.no_think,
                                             args.max_output_tokens))
+    started_at, start = datetime.now(timezone.utc).isoformat(), time.perf_counter()
     try:
         runs = asyncio.run(run_task(agent, work, list(dict.fromkeys(args.skills or agent.skills)), "t1"))
     except ModelUnavailable as error:
         raise SystemExit(f"=====The agent's model can't be used: {error}=====")
+    if args.save:
+        saved = saved_run(args, agent, runs, started_at, time.perf_counter() - start)
+        args.save.parent.mkdir(parents=True, exist_ok=True)
+        args.save.write_text(json.dumps(saved, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"\n====={agent.name} on {args.url}: {task_status(runs)}=====")
     for run in runs:
         for found in run.findings:
@@ -632,6 +642,22 @@ def main():
             why = run.refused.get((item_id, skill))
             print(f"{item_id} {skill}: unanswered" + (f" ({why})" if why else ""))
     print(json.dumps([run.record() for run in runs], indent=2, ensure_ascii=False))
+    if args.save:
+        print(f"=====Saved every answer to {args.save}=====")
+
+def saved_run(args, agent, runs, started_at, seconds):
+    ollama = args.backend == "ollama"
+    return {
+        "agent": agent.key, "url": args.url, "skills": list(dict.fromkeys(args.skills or agent.skills)),
+        "backend": args.backend, "model": args.model, "think": not args.no_think,
+        "temperature": CONFIG.ollama.temperature if ollama else None, "top_p": CONFIG.ollama.top_p if ollama else None,
+        "started_at": started_at, "seconds": round(seconds, 1), "status": task_status(runs),
+        "runs": [run.record() for run in runs],
+        "answers": [{"item": item_id, "skill": skill, "shown": run.shown.get((item_id, skill)), **answer.model_dump()}
+                    for run in runs for (item_id, skill), answer in run.answers.items()],
+        "unanswered": [{"item": item_id, "skill": skill, "shown": run.shown.get((item_id, skill))}
+                       for run in runs for item_id, skill in run.unanswered()],
+    }
 
 if __name__ == "__main__":
     main()

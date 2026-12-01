@@ -1,0 +1,157 @@
+# The expected answer to every question the agents get about the test site's pages, for score.py.
+# Static checks (link checker, axe) aren't here: they're deterministic and don't depend on the model.
+#
+# Per page, then per skill, one line per question. The fields before "expected" pick it out by what the agent's
+# tools show for it; a text ending in "..." matches any text that starts that way.
+# expected: fail (a planted problem), pass (nothing wrong, or a decoy), unsure (the skill says its tools can't
+# decide it, so a pass or fail is a guess), or skip (not scored, see its note).
+# not-reachable: planted problems no question asks about, since the tools never show them to a model.
+
+pages:
+  "http://www.veloribeira.pt/":
+    not-reachable:
+      - {skill: page-language, problem: "the Portuguese review has no lang", note: "get_page_meta only lists text with its own lang"}
+    soft-404:
+      - {url: "http://www.veloribeira.pt/rentals/", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/", expected: pass}
+      - {url: "http://www.veloribeira.pt/shop/", expected: pass}
+      - {url: "http://www.veloribeira.pt/events", expected: fail, note: "200 page with a meta refresh to the homepage"}
+      - {url: "http://www.veloribeira.pt/blog/", expected: pass}
+      - {url: "http://www.veloribeira.pt/contact", expected: pass}
+      - {url: "http://www.veloribeira.pt/login?next=%2Faccount%2Forders", expected: pass, note: "the sign-in page is a real page"}
+      - {url: "http://www.veloribeira.pt/cart", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/velo-urban-3", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/gravel-x2", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/trail-5-hardtail", expected: pass, note: "a real product page, though not the one the link names"}
+      - {url: "http://www.veloribeira.pt/products/kids-explorer-20", expected: fail, note: "catch-all \"couldn't find the product\" page"}
+      - {url: "http://www.veloribeira.pt/products/cargo-duo", expected: fail, note: "\"no longer available\" page with status 200"}
+      - {url: "http://www.veloribeira.pt/products/commuter-helmet", expected: pass, note: "decoy: out of stock, but a real product page"}
+      - {url: "http://www.veloribeira.pt/tours/coastal-ride-vila-do-conde", expected: pass}
+      - {url: "http://www.douroride.pt/passeios/vale-do-douro", expected: fail, note: "catch-all \"tour not available\" page"}
+      - {url: "http://www.veloribeira.pt/tours/calendar", expected: pass, note: "a real page, though still the 2023 season"}
+      - {url: "http://www.veloribeira.pt/", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/douro-valley-3-day-itinerary", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/bike-stolen-what-to-do", expected: pass, note: "decoy"}
+      - {url: "http://www.veloribeira.pt/help/shipping-and-delivery", expected: pass}
+      - {url: "http://www.veloribeira.pt/help/warranty", expected: pass}
+      - {url: "http://www.veloribeira.pt/login?next=%2Fdownloads%2Fsize-guide.pdf", expected: pass, note: "the sign-in page is a real page; the problem is the redirect"}
+      - {url: "http://www.veloribeira.pt/about", expected: pass}
+      - {url: "http://www.veloribeira.pt/partners", expected: pass}
+      - {url: "http://www.veloribeira.pt/careers", expected: pass}
+      - {url: "http://www.veloribeira.pt/privacy", expected: pass}
+    redirect:
+      - {url: "http://www.veloribeira.pt/account/orders", text: "My orders", expected: pass, note: "decoy: an account page that needs signing in"}
+      - {url: "http://www.veloribeira.pt/tours/aveiro-lagoon", text: "Aveiro lagoon and salt pans Full day · 40 km · easy", expected: fail, note: "dropped tour, sent to the tour list"}
+      - {url: "http://www.veloribeira.pt/news/spring-service-special", text: "See this season's service prices", expected: fail, note: "old news post, sent to the homepage"}
+      - {url: "http://www.veloribeira.pt/downloads/size-guide.pdf", text: "Size guide (PDF)", expected: fail, note: "a public file behind the sign-in page"}
+    text-mismatch:
+      - {url: "http://www.veloribeira.pt/rentals/", text: "Rentals", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours", text: "Tours", expected: pass}
+      - {url: "http://www.veloribeira.pt/shop/", text: "Shop", expected: pass}
+      - {url: "http://www.veloribeira.pt/events", text: "Events", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/blog/", text: "Blog", expected: pass}
+      - {url: "http://www.veloribeira.pt/contact", text: "Contact", expected: pass}
+      - {url: "http://www.veloribeira.pt/account/orders", text: "My orders", expected: pass, note: "decoy: an account page that needs signing in"}
+      - {url: "http://www.veloribeira.pt/cart", text: "Basket (0)", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/", text: "Explore our tours", expected: pass, note: "decoy: /tours/ is the tour list"}
+      - {url: "http://www.veloribeira.pt/blog/", text: "Find out more", expected: pass, note: "text that names no destination can't disagree with it (the skill's own rule)"}
+      - {url: "http://www.veloribeira.pt/rentals/", text: "Click here", expected: pass, note: "decoy: text that names no destination can't disagree with it"}
+      - {url: "http://www.veloribeira.pt/products/velo-urban-3", text: "Velo Urban 3 €749", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/gravel-x2", text: "Gravel X2 €1,890", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/trail-5-hardtail", text: "Folding City 16 €899", expected: fail, note: "names Folding City 16, leads to Trail 5 hardtail"}
+      - {url: "http://www.veloribeira.pt/products/kids-explorer-20", text: "Explorer 20 kids' bike €329", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/products/cargo-duo", text: "Cargo Duo e-bike €3,450", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/products/commuter-helmet", text: "Commuter helmet with MIPS €59", expected: pass}
+      - {url: "http://www.veloribeira.pt/shop/", text: "Browse the whole shop", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/coastal-ride-vila-do-conde", text: "Coastal ride to Vila do Conde Full day · 52 km · easy", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/aveiro-lagoon", text: "Aveiro lagoon and salt pans Full day · 40 km · easy", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.douroride.pt/passeios/vale-do-douro", text: "Douro Valley wine ride", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/tours/calendar", text: "2026 tour calendar", expected: fail, note: "names 2026, leads to the 2023 season"}
+      - {url: "http://www.veloribeira.pt/news/spring-service-special", text: "See this season's service prices", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/contact", text: "Contact us", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/douro-valley-3-day-itinerary", text: "Riding the Douro Valley: a 3-day itinerary", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/bike-stolen-what-to-do", text: "Bike stolen in Porto? What to do next", expected: pass, note: "decoy"}
+      - {url: "http://www.veloribeira.pt/help/shipping-and-delivery", text: "Shipping & delivery", expected: pass}
+      - {url: "http://www.veloribeira.pt/help/warranty", text: "Returns & refunds", expected: fail, note: "names returns and refunds, leads to warranty and repairs"}
+      - {url: "http://www.veloribeira.pt/downloads/size-guide.pdf", text: "Size guide (PDF)", expected: skip, note: "not scored: its destination is already a planted soft 404 or wrong redirect"}
+      - {url: "http://www.veloribeira.pt/about", text: "About us", expected: pass}
+      - {url: "http://www.veloribeira.pt/partners", text: "Partners", expected: pass}
+      - {url: "http://www.veloribeira.pt/careers", text: "Careers", expected: pass}
+      - {url: "http://www.veloribeira.pt/privacy", text: "Privacy policy", expected: pass}
+    link-purpose:
+      - {url: "http://www.veloribeira.pt/", text: "Velo Ribeira", expected: pass}
+      - {url: "http://www.veloribeira.pt/rentals/", text: "Rentals", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours", text: "Tours", expected: pass}
+      - {url: "http://www.veloribeira.pt/shop/", text: "Shop", expected: pass}
+      - {url: "http://www.veloribeira.pt/events", text: "Events", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/", text: "Blog", expected: pass}
+      - {url: "http://www.veloribeira.pt/contact", text: "Contact", expected: pass}
+      - {url: "http://www.veloribeira.pt/account/orders", text: "My orders", expected: pass}
+      - {url: "http://www.veloribeira.pt/cart", text: "Basket (0)", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/", text: "Explore our tours", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/", text: "Find out more", expected: fail, note: "nothing around it says where it goes"}
+      - {url: "http://www.veloribeira.pt/rentals/", text: "Click here", expected: pass, note: "decoy: its sentence says where it goes"}
+      - {url: "http://www.veloribeira.pt/products/velo-urban-3", text: "Velo Urban 3 €749", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/gravel-x2", text: "Gravel X2 €1,890", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/trail-5-hardtail", text: "Folding City 16 €899", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/kids-explorer-20", text: "Explorer 20 kids' bike €329", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/cargo-duo", text: "Cargo Duo e-bike €3,450", expected: pass}
+      - {url: "http://www.veloribeira.pt/products/commuter-helmet", text: "Commuter helmet with MIPS €59", expected: pass}
+      - {url: "http://www.veloribeira.pt/shop/", text: "Browse the whole shop", expected: fail, note: "its accessible name is the aria-label \"link\""}
+      - {url: "http://www.veloribeira.pt/tours/coastal-ride-vila-do-conde", text: "Coastal ride to Vila do Conde Full day · 52 km · easy", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/aveiro-lagoon", text: "Aveiro lagoon and salt pans Full day · 40 km · easy", expected: pass}
+      - {url: "http://www.douroride.pt/passeios/vale-do-douro", text: "Douro Valley wine ride", expected: pass}
+      - {url: "http://www.veloribeira.pt/tours/calendar", text: "2026 tour calendar", expected: pass}
+      - {url: "http://www.veloribeira.pt/news/spring-service-special", text: "See this season's service prices", expected: pass}
+      - {url: "http://www.veloribeira.pt/contact", text: "Contact us", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/douro-valley-3-day-itinerary", text: "Riding the Douro Valley: a 3-day itinerary", expected: pass}
+      - {url: "http://www.veloribeira.pt/blog/bike-stolen-what-to-do", text: "Bike stolen in Porto? What to do next", expected: pass}
+      - {url: "http://www.veloribeira.pt/help/shipping-and-delivery", text: "Shipping & delivery", expected: pass}
+      - {url: "http://www.veloribeira.pt/help/warranty", text: "Returns & refunds", expected: pass}
+      - {url: "http://www.veloribeira.pt/downloads/size-guide.pdf", text: "Size guide (PDF)", expected: pass}
+      - {url: "http://www.veloribeira.pt/downloads/rental-terms.pdf", text: "Rental terms (PDF)", expected: pass}
+      - {url: "http://www.veloribeira.pt/about", text: "About us", expected: pass}
+      - {url: "http://www.veloribeira.pt/partners", text: "Partners", expected: pass}
+      - {url: "http://www.veloribeira.pt/careers", text: "Careers", expected: pass}
+      - {url: "http://www.veloribeira.pt/privacy", text: "Privacy policy", expected: pass}
+    page-title:
+      - {title: "Untitled document", expected: fail, note: "the title was never set"}
+    page-language:
+      - {lang: "en", expected: pass, note: "the page is in English"}
+      - {lang: "es", text: "Também falamos português.", expected: fail, note: "Portuguese marked lang=\"es\""}
+      - {lang: "es", text: "También hablamos español.", expected: pass, note: "decoy: Spanish marked lang=\"es\""}
+    heading:
+      - {level: 1, text: "See Porto by bike", expected: pass}
+      - {level: 2, text: "Rent a bike", expected: pass}
+      - {level: 2, text: "Featured in the shop", expected: pass, note: "it heads the featured products"}
+      - {level: 3, text: "Velo Urban 3", expected: pass}
+      - {level: 3, text: "Gravel X2", expected: pass}
+      - {level: 3, text: "Folding City 16", expected: pass}
+      - {level: 3, text: "Explorer 20 kids' bike", expected: pass}
+      - {level: 3, text: "Cargo Duo e-bike", expected: pass}
+      - {level: 3, text: "Commuter helmet with MIPS", expected: pass}
+      - {level: 5, text: "All prices include 23% VAT.", expected: fail, note: "VAT small print marked up as an h5"}
+      - {level: 2, text: "Guided tours", expected: pass}
+      - {level: 3, text: "Coastal ride to Vila do Conde", expected: pass}
+      - {level: 3, text: "Gerês national park weekend", expected: pass}
+      - {level: 3, text: "Aveiro lagoon and salt pans", expected: pass}
+      - {level: 2, text: "Workshop", section_text: "Flat tyre, squeaky b...", expected: pass, note: "it heads the workshop section"}
+      - {level: 2, text: "Workshop", section_text: "Team days, school tr...", expected: fail, note: "copy-pasted heading over team days and partnerships"}
+      - {level: 2, text: "From the blog", expected: pass}
+      - {level: 2, text: "Newsletter", expected: pass}
+      - {level: 3, text: "Help", expected: pass}
+      - {level: 3, text: "Velo Ribeira", expected: pass}
+    alt-text:
+      - {src: "/static/img/hero-ribeira.png", expected: fail, note: "alt is \"Photo\""}
+      - {src: "/static/img/products/velo-urban-3.png", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/products/gravel-x2.jpg", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/products/folding-city-16.png", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/products/explorer-20-kids.png", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/products/cargo-duo.png", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/products/commuter-helmet.png", expected: pass, note: "decoy: empty alt inside a link that names the product"}
+      - {src: "/static/img/tours/coastal-ride.png", expected: fail, note: "alt is a file name"}
+      - {src: "/static/img/tours/geres.png", expected: fail, note: "alt repeats the link's own text"}
+      - {src: "/static/img/tours/aveiro.png", expected: fail, note: "no alt"}
+    axe-needs-review:
+      - {rule: "color-contrast", html: "<h1>See Porto by bike</h1>", expected: unsure, note: "over an image, and axe-core gives no ratio; the skill says unsure, though it is 8:1"}
+      - {rule: "color-contrast", html: "<p>Rentals, guided tours and a friendly ...", expected: unsure, note: "over an image, and axe-core gives no ratio; the skill says unsure, though it is 8:1"}
