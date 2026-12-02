@@ -3,15 +3,13 @@ from collections import Counter
 from pydantic import BaseModel
 from catalogue import STATIC_CHECKS, UNITS, names_to_units
 from common import report_fields, report_path, without
+from analyzers.accessibility import undecided_findings
 from orchestrator import CHECKS, PageResult, SiteReport
 from report_page import report_page
 from specialists import AGENTS, USAGE, RatedVerdict
-from tools.links import check_url
 from workflow import Memory, Questions, page_report
 
 RAN = ("checked", "nothing to check", "nothing new", "lands on another page")  # a run that needn't be repeated
-# a link one skill failed isn't reported again by a later one, as when they ran one after the other on a page
-LINK_SKILL_ORDER = ("soft-404", "redirect", "text-mismatch")
 
 class LeftOut(BaseModel):
     name: str  # a static check, agent or skill
@@ -47,12 +45,9 @@ def task_status(reports):
 def memory_of(state, reports):
     answers = {(report["page"], element): RatedVerdict.model_validate(answer)
                for report in reports for element, answer in report["answers"].items()}
-    dropped = {(report["page"], element) for report in reports for element in report["dropped"]}
     memory = Memory()
     for key, item in state.get("items", {}).items():
         asked = [(entry["page"], entry["element"]) for entry in item["asked"]]
-        if all(entry in dropped for entry in asked):
-            continue
         answer = next((answers[entry] for entry in asked if entry in answers), None)
         memory.items[key] = {**without(item, "owner", "asked"), "answer": answer}
     return memory
@@ -127,27 +122,11 @@ class ReportBuilder:
                     not_run = {static.source for name, static in STATIC_CHECKS.items()
                                if static.check == check and self.status.get((name, page_id)) != "checked"}
                     report.findings = [finding for finding in report.findings if finding.source not in not_run]
+                    if check == "accessibility" and "axe" not in not_run and analyzer.axe is not None:
+                        report.findings += undecided_findings(analyzer.axe)  # no agent judges them
                     self.workspace.reports[check][page_id] = report
                 elif work.collected[check] is False and not (check == "accessibility" and work.lands_on):
                     self.workspace.errors[check][page_id] = "the tools couldn't read the page"
-
-    def item_findings(self):
-        # a link that soft-404 failed isn't also reported as a redirect or a text mismatch, nor one that redirect failed
-        # as a text mismatch. Every verdict stays in the items
-        findings = self.workspace.item_findings()
-        skill_of = {item["id"]: item["criterion"] for item in self.workspace.memory.items.values()}
-        failed = {skill: {finding.url for finding in findings
-                          if skill_of.get(finding.item) == skill and finding.verdict == "fail"}
-                  for skill in LINK_SKILL_ORDER}
-
-        def reported_before(finding):
-            skill = skill_of.get(finding.item)
-            if skill not in LINK_SKILL_ORDER[1:]:
-                return False
-            if check_url(finding.url)["final_url"] in failed["soft-404"]:
-                return True
-            return skill == "text-mismatch" and finding.url in failed["redirect"]
-        return [finding for finding in findings if not reported_before(finding)]
 
     def site_report(self):
         state, context, workspace = self.state, self.context, self.workspace
@@ -156,7 +135,7 @@ class ReportBuilder:
         self.page_reports()
         left_out = self.left_out_pairs()
         items = list(workspace.memory.items.values())
-        findings = workspace.fact_findings() + self.item_findings()
+        findings = workspace.fact_findings() + workspace.item_findings()
         totals, by_worker = Counter(), {}
         for run in self.runs:
             used = {key: run[key] for key in (*USAGE, "model_s", "collect_s")}

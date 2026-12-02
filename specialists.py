@@ -339,7 +339,6 @@ class Run:
     error: str | None = None
     expected: list[tuple[str, str]] = field(default_factory=list)  # the (item id, skill) pairs it was given
     shown: dict = field(default_factory=dict)  # by pair: what the tools showed the agent for it
-    dropped: list[tuple[str, str]] = field(default_factory=list)  # pairs taken out of expected, made needless by a fail
     known: int = 0  # pairs left out of what it was given, since they were answered before
     answers: dict = field(default_factory=dict)  # by (item id, skill)
     first_missing: list | None = None  # the pairs its first submission had no accepted answer for
@@ -350,9 +349,8 @@ class Run:
     impact_asked: bool = False  # whether a submission was sent back for those impacts, which is done once
     refusals: int = 0  # answers not accepted, like a pass on a page whose destination it didn't read
     invented: int = 0  # answers for ids or skills its tools never showed
-    skill_first: int = 0  # answers given by skill and then by item id, which were read the other way round
-    nested: int = 0  # answers given inside the same item's answer for another skill, which were taken out of it
-    fields_beside: int = 0  # answers whose reason, verdict, impact or fix were given beside their skill, not inside
+    skill_first: int = 0  # answers given by skill and then by item id, which were read by item id
+    nested: int = 0  # answers given under their skill's name inside the item's, which were taken out of it
     tool_calls: Counter = field(default_factory=Counter)  # by tool
     read: list[str] = field(default_factory=list)  # the items whose linked page it read
     findings: list[dict] = field(default_factory=list)  # its accepted answers, with what the code adds to them
@@ -368,7 +366,6 @@ class Run:
             "status": self.status, "lands_on": self.lands_on, "error": self.error, "items": len(self.expected),
             "known": self.known, "answered": sum(pair in self.answers for pair in self.expected),
             "unanswered": [f"{item_id} {skill}" for item_id, skill in self.unanswered()],
-            "dropped": [f"{item_id} {skill}" for item_id, skill in self.dropped],
             "no_impact": [f"{item_id} {skill}" for item_id, skill in self.needs_impact],
             "changed": [f"{item_id} {skill}: {before}, then {after}"
                         for (item_id, skill), before, after in self.changed],
@@ -376,7 +373,7 @@ class Run:
                              for (item_id, skill), recorded, sent in self.not_replaced],
             "omitted_first": len(self.first_missing or []), "refusals": self.refusals, "invented": self.invented,
             "skill_first": self.skill_first, "nested": self.nested,
-            "fields_beside": self.fields_beside, "tool_calls": dict(self.tool_calls), "destinations_read": self.read,
+            "tool_calls": dict(self.tool_calls), "destinations_read": self.read,
             **{key: self.usage[key] for key in USAGE},
             "model_s": round(self.usage["model_s"], 1), "collect_s": round(self.collect_s, 1),
             "findings": self.findings,
@@ -398,15 +395,8 @@ def task_prompt(run, toolkit):
     part = " Its items are split into parts: the tools show only this part's." if run.batch else ""
     return f"Task {run.task}: check the page {run.url}.{part}{toolkit.task_text()}"
 
-def not_asked_why(run, work, toolkit, pair):
+def not_asked_why(work, pair):
     # worded the same for every answer it applies to, so that record_findings says each why once, with its answers
-    item_id, skill = pair
-    if item_id in toolkit.batch:
-        failed = [earlier for (answered, earlier), answer in run.answers.items()
-                  if answered == item_id and answer.verdict == "fail" and skill in toolkit.needless_after_fail(earlier)]
-        if pair in run.dropped and failed:
-            return f"no answer is needed after the item's {failed[0]} fail"
-        return "the tools didn't list this skill for the item: answer only the skills they listed for it"
     if element_id(*pair) in work.questions.elements:
         return "this part doesn't ask it"  # in another part, or answered before
     return "there is no item with this id in this part"
@@ -418,14 +408,13 @@ REPLACES = {"fail": ("pass", "unsure"), "pass": ("unsure",)}
 
 def keep_findings(run, work, toolkit, findings):
     expected = set(run.expected)
-    given = {(entry.item_id, entry.skill) for entry in findings if not entry.unreadable}
     kept, refused, not_asked, changed = 0, [], {}, []
     for entry in findings:
         pair = (entry.item_id, entry.skill)
         if pair not in expected:
             if element_id(*pair) not in work.questions.elements:
                 run.invented += 1  # an item answered before, shown again for its page's outline, isn't
-            not_asked[pair] = not_asked_why(run, work, toolkit, pair)
+            not_asked[pair] = not_asked_why(work, pair)
             continue
         recorded = run.answers.get(pair)
         if entry.unreadable and recorded is not None:
@@ -454,17 +443,6 @@ def keep_findings(run, work, toolkit, findings):
             changed.append((pair, recorded.verdict, entry.verdict))
         if entry.missing_impact():
             run.needs_impact.append(pair)
-        if entry.verdict == "fail":
-            # a fail can make the item's other skills needless, like a link's redirect after its soft-404, so they
-            # aren't asked. One answered before or in the same call keeps its answer: on 11-19 a false soft-404 fail
-            # dropped the right text-mismatch fail given with it, twice (link-17, and Returns & refunds)
-            for skill in toolkit.needless_after_fail(entry.skill):
-                later = (entry.item_id, skill)
-                if later in expected and later not in run.answers and later not in given:
-                    expected.discard(later)
-                    run.expected.remove(later)
-                    run.refused.pop(later, None)
-                    run.dropped.append(later)
     return kept, refused, list(not_asked.items()), changed
 
 async def run_batch(agent, work, skills, toolkit, run, batch):
@@ -487,28 +465,28 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         if uncalled:
             return (f"Not accepted: you haven't called {' and '.join(uncalled)} yet. Call it with {run.url}, check "
                     "every item it lists, record your findings with record_findings, then call submit_findings.")
-        unanswered, refused, impacts = {}, {}, {}  # refused: by why, so that each is said once
-        for item_id, skill in missing:
-            if (item_id, skill) in run.needs_impact:
-                impacts.setdefault(item_id, []).append(skill)
-            elif (item_id, skill) in run.refused:
-                refused.setdefault(run.refused[(item_id, skill)], {}).setdefault(item_id, []).append(skill)
+        unanswered, refused, impacts = [], {}, []  # refused: by why, so that each is said once
+        for pair in missing:
+            if pair in run.needs_impact:
+                impacts.append(pair)
+            elif pair in run.refused:
+                refused.setdefault(run.refused[pair], []).append(pair)
             else:
-                unanswered.setdefault(item_id, []).append(skill)
+                unanswered.append(pair)
 
-        def listed(by_item):
-            return "; ".join(f"{item_id} ({', '.join(skills)})" for item_id, skills in by_item.items())
+        def listed(pairs):
+            return ", ".join(item_id for item_id, _ in pairs)
 
         parts = ["Not accepted yet."]
         if unanswered:
-            parts.append(f"These items have no finding for these skills: {listed(unanswered)}.")
+            parts.append(f"These items have no answer: {listed(unanswered)}.")
         if refused:
-            parts.append("These findings weren't accepted:\n"
-                         + "\n".join(f"- {listed(by_item)}: {why}" for why, by_item in refused.items()) + "\n")
+            parts.append("These answers weren't accepted:\n"
+                         + "\n".join(f"- {listed(pairs)}: {why}" for why, pairs in refused.items()) + "\n")
         if impacts:
-            parts.append(f'These fails were recorded without their impact: {listed(impacts)}. Give each again as a '
-                         'finding, with its "impact".')
-        parts.append("The findings you gave for the others are kept, so don't send them again. Record these with "
+            parts.append(f'These fails were recorded without their impact: {listed(impacts)}. Give each again, with '
+                         'its "impact".')
+        parts.append("The answers you gave for the others are kept, so don't send them again. Record these with "
                      "record_findings, then call submit_findings.")
         return " ".join(parts)
 
@@ -578,7 +556,6 @@ async def run_task(agent, work, skill_names, task_id):
               + f": {len(batch)} item(s)=====")
         await run_batch(agent, work, skills, toolkit, run, batch)
         runs.append(run)
-    work.questions.forget({element_id(*pair) for run in runs for pair in run.dropped})
     work.questions.record()
     return runs
 

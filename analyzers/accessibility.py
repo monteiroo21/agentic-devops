@@ -11,7 +11,8 @@ from common import (CONFIG, VERDICT_SEVERITY, AgentReport, Note, WorkflowReport,
                     read_prompt, skill_body, split_backed, with_ids, without)
 from tools.axe import axe_for_model, axe_on, axe_selector, check_messages, run_axe, wcag_number, wcag_tags
 from tools.browser import ActionLog, GuardedSession, settle
-from tools.page_content import FLEET_IMAGE_FIELDS, content_for_model, content_on, get_page_content, item_for_model
+from tools.page_content import (FLEET_IMAGE_FIELDS, FLEET_LINK_FIELDS, content_for_model, content_on, get_page_content,
+                                item_for_model)
 
 ACCESSIBILITY = CONFIG.accessibility
 BROWSER = CONFIG.browser
@@ -287,7 +288,8 @@ def link_purpose_questions(content):
     # no destinations here: whether a link leads where it says is the link checker's job
     return [
         ("link-purpose", "Each id is a link.", [
-            (element_id, item_for_model(without(link, "selector", "href"), "text"), {"selector": link["selector"]})
+            (element_id, item_for_model(without(link, "selector", "href", *FLEET_LINK_FIELDS), "text"),
+             {"selector": link["selector"]})
             for element_id, link in with_ids(content["links"], "link")], {}),
         ("link-purpose", "Each id is a group of links with the same text that lead to different places.", [
             (element_id, group_for_model(group), {"selector": ", ".join(link["selector"] for link in group)})
@@ -334,6 +336,13 @@ QUESTIONS = {"axe-violations": axe_violation_questions, "axe-needs-review": axe_
              "alt-text": alt_text_questions, "link-purpose": link_purpose_questions,
              "page-title": page_title_questions, "page-language": page_language_questions,
              "heading": heading_questions}
+
+def undecided_findings(axe):
+    return [Finding(rule=rule["id"], severity="needs-review", wcag=wcag_tags(rule), selector=axe_selector(node),
+                    source="axe", html=node["html"][:ACCESSIBILITY.max_html_chars], summary=node.get("failureSummary"),
+                    help=rule["help"], help_url=rule.get("helpUrl"),
+                    note="axe-core couldn't decide it, so it needs checking by hand")
+            for rule in axe["incomplete"] for node in rule["nodes"]]
 
 def build_findings(axe, elements, answers, omitted):
     findings, verdicts = [], []

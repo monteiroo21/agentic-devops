@@ -18,8 +18,6 @@ Your job:
    Each static check, agent and skill is either run or in left_out. Leave something out only if the request doesn't
    ask for it.
 
-The axe static check also finds the elements axe-core couldn't decide: the axe-review agent judges them.
-
 The static checks:
 {static_checks}
 

@@ -9,8 +9,7 @@ def worker_report(task, part_id, run):
     return {"task": task["task"], "part": part_id, "agent": task["agent"], "page": task["page"],
             "skills": task["skills"], "status": run.status, "error": run.error, "lands_on": run.lands_on,
             "run": {"page": task["page"], **run.record()},
-            "answers": {element_id(*pair): answer.model_dump() for pair, answer in run.answers.items()},
-            "dropped": [element_id(*pair) for pair in run.dropped]}
+            "answers": {element_id(*pair): answer.model_dump() for pair, answer in run.answers.items()}}
 
 class Workspace(Orchestrator):
     def __init__(self, args):

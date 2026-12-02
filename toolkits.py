@@ -1,17 +1,13 @@
 import json
 from urllib.parse import unquote, urldefrag, urlsplit
 from pydantic_ai import Tool
-from analyzers.links import leads_to_page, redirect_rule
+from analyzers.links import leads_to_page
 from common import CONFIG, docstring_with, with_ids, without
-from tools.axe import axe_selector, check_messages, wcag_tags
 from tools.links import check_url
 from tools.page_content import item_for_model
-from tools.styles import computed_styles
 
 FLEET = CONFIG.fleet
-ACCESSIBILITY = CONFIG.accessibility
 WEB = ("http", "https")
-NEEDLESS_AFTER_FAIL = {"soft-404": ("redirect", "text-mismatch"), "redirect": ("text-mismatch",)}
 NOT_WORKING = ("broken", "unreachable")
 
 def element_id(item_id, skill):
@@ -37,8 +33,8 @@ def merged(*parts):
 
 def by_why(answers):
     grouped = {}
-    for (item_id, skill), why in answers:
-        grouped.setdefault(why, {}).setdefault(item_id, []).append(skill)
+    for (item_id, _), why in answers:
+        grouped.setdefault(why, []).append(item_id)
     return [{"why": why, "items": items} for why, items in grouped.items()] or None
 
 def url_key(url):
@@ -61,7 +57,8 @@ class Toolkit:
         self.work = work
         self.skills = {skill.name: skill for skill in skills}  # the skills the task loads
         self.order = []  # every item id, in page order
-        self.needs = {}  # by item id: the skills it still needs an answer for
+        self.skill_of = {}  # by item id: the one skill it is asked for
+        self.needs = {}  # by item id: the skills it still needs an answer for, its own or none
         self.total = 0  # the (item, skill) pairs on the page, the ones answered on earlier pages included
         self.asked = []  # every (item id, skill, what the agent is shown, what the report keeps, judged on its own)
         self.run = None
@@ -91,6 +88,8 @@ class Toolkit:
         elements = [(element_id(item_id, skill), shown, {**about, **kept}) for item_id, shown, kept in entries]
         self.asked += [(item_id, skill, shown, {**about, **kept}, not page_only) for item_id, shown, kept in entries]
         for item_id, _, _ in entries:
+            if self.skill_of.setdefault(item_id, skill) != skill:
+                raise ValueError(f"{item_id} is asked for {self.skill_of[item_id]} and {skill}: an item has one skill")
             if item_id not in self.order:
                 self.order.append(item_id)
         self.total += len(elements)
@@ -140,9 +139,6 @@ class Toolkit:
     def refused(self, entry):
         return None  # why a finding on an item it was given isn't accepted, if it isn't
 
-    def needless_after_fail(self, skill):
-        return ()  # the skills an item needs no answer for once it fails this one
-
     def tools(self):
         raise NotImplementedError  # the tools its agent's file lists
 
@@ -150,92 +146,53 @@ class Toolkit:
         named = {tool for skill in self.skills.values() for tool in skill.tools} | set(self.listing)
         return [tool for tool in self.tools() if tool.name in named]
 
-    def example_pairs(self):
-        skills = list(self.skills)
-        if len(skills) > 1:
-            return [(self.example_ids[0], skill) for skill in skills[:2]]
-        return [(item_id, skills[0]) for item_id in self.example_ids]
-
     def answers_example(self, finding):
-        answers = {}
-        for (item_id, skill), answer in zip(self.example_pairs(), (finding.PASS_EXAMPLE, finding.FAIL_EXAMPLE)):
-            answers.setdefault(item_id, {})[skill] = answer
+        answers = dict(zip(self.example_ids, (finding.PASS_EXAMPLE, finding.FAIL_EXAMPLE)))
         return json.dumps({"answers": answers}, ensure_ascii=False)
 
     def record(self, finding, answers):
         uncalled = self.uncalled()
         if uncalled:
             return {"error": f"call {' and '.join(uncalled)} with {self.run.url} first: it lists the items to check"}
-        example = self.answers_example(finding)
         if not isinstance(answers, dict):
-            return {"error": f"give the answers by item id and then by skill, like {example}"}
-        triples, not_by_skill = self.triples(finding, answers)
-        given = [finding.from_given(item_id, skill, answer) for item_id, skill, answer in triples]
+            return {"error": f"give the answers by item id, like {self.answers_example(finding)}"}
+        given = [finding.from_given(item_id, skill, answer) for item_id, skill, answer in self.triples(answers)]
         kept, refused, not_asked, changed = self.keep(given)
         if kept == 0 and answers == self.last_given:
             self.stuck = "it sent the same answers again, unchanged, and none of them could be recorded"
         self.last_given = answers
-        unanswered, needs_impact = {}, {}
-        for item_id, skill in self.run.unanswered():
-            unanswered.setdefault(item_id, []).append(skill)
-        for item_id, skill in self.run.needs_impact:
-            needs_impact.setdefault(item_id, []).append(skill)
-        refused = by_why(refused)
-        if not_by_skill:
-            refused = (refused or []) + [{"why": f"give an item's answers by skill, like {example}",
-                                          "items": not_by_skill}]
         return filled({"recorded": kept,
-                       "changed": [{"id": item_id, "skill": skill, "from": before, "to": after}
-                                   for (item_id, skill), before, after in changed] or None,
-                       "refused": refused, "not_asked": by_why(not_asked),
-                       "unanswered": unanswered, "needs_impact": needs_impact or None})
+                       "changed": [{"id": item_id, "from": before, "to": after}
+                                   for (item_id, _), before, after in changed] or None,
+                       "refused": by_why(refused), "not_asked": by_why(not_asked),
+                       "unanswered": [item_id for item_id, _ in self.run.unanswered()],
+                       "needs_impact": [item_id for item_id, _ in self.run.needs_impact] or None})
 
-    def triples(self, finding, answers):
-        # every (item id, skill, answer) in answers, at whatever level it was given, and the items not given by skill
-        triples, not_by_skill = [], []
-        for key, entries in answers.items():
-            if not isinstance(entries, dict):
-                not_by_skill.append(key)
-            elif key in self.skills and key not in self.batch:  # by skill and then by item
-                self.run.skill_first += len(entries)
-                for item_id, answer in entries.items():
-                    triples += self.unnested(item_id, key, answer)
+    def triples(self, answers):
+        found = []
+        for key, entry in answers.items():
+            if key in self.skills and key not in self.skill_of and isinstance(entry, dict):
+                self.run.skill_first += len(entry)
+                found += list(entry.items())
             else:
-                for skill, answer in self.item_answers(finding, key, entries).items():
-                    triples += self.unnested(key, skill, answer)
-        return triples, not_by_skill
+                found.append((key, entry))
+        return [(item_id, self.skill_for(item_id), self.unnested(answer)) for item_id, answer in found]
 
-    def item_answers(self, finding, item_id, entries):
-        fields = {key: value for key, value in entries.items() if key in finding.GIVEN.model_fields}
-        by_skill = {key: value for key, value in entries.items() if key not in fields}
-        if not fields:
-            return by_skill
-        if len(by_skill) == 1:
-            owner = next(iter(by_skill))
-        elif not by_skill and len(self.skills) == 1:
-            owner = next(iter(self.skills))
-        else:
-            bare = [skill for skill, answer in by_skill.items()
-                    if isinstance(answer, str) and answer.strip().lower() in ("fail", "unsure")]
-            owner = bare[0] if len(bare) == 1 else None
-        if owner is None:
-            return by_skill
-        self.run.fields_beside += 1
-        answer = by_skill.get(owner, {})
-        by_skill[owner] = {**fields, **answer} if isinstance(answer, dict) else {**fields, "verdict": answer}
-        return by_skill
+    def skill_for(self, item_id):
+        if item_id in self.skill_of:
+            return self.skill_of[item_id]
+        return next(iter(self.skills)) if len(self.skills) == 1 else ""  # an id the tools never listed
 
-    def unnested(self, item_id, skill, answer):
+    def unnested(self, answer):
         if not isinstance(answer, dict):
-            return [(item_id, skill, answer)]
-        inner = {key: value for key, value in answer.items() if key in self.skills and key != skill}
+            return answer
+        inner = [key for key in answer if key in self.skills]
         if not inner:
-            return [(item_id, skill, answer)]
-        self.run.nested += len(inner)
-        found = [(item_id, skill, {key: value for key, value in answer.items() if key not in inner})]
-        for inner_skill, value in inner.items():
-            found += self.unnested(item_id, inner_skill, value)
-        return found
+            return answer
+        self.run.nested += 1
+        fields = {key: value for key, value in answer.items() if key not in inner}
+        value = answer[inner[0]]
+        return {**fields, **value} if isinstance(value, dict) else {**fields, "verdict": value}
 
     def record_reply(self, finding, text):
         start = text.find("{")
@@ -255,19 +212,18 @@ class Toolkit:
         answer_type = finding.REASONED
 
         @docstring_with(example=self.answers_example(finding), fail=finding.fail_example())
-        def record_findings(answers: dict[str, dict[str, answer_type]]):  # pyright: ignore[reportInvalidTypeForm]
-            """Records your answers, in answers by item id and then by skill, like {example}: each answer an object
-            that starts with its reason, and then gives its verdict: pass, fail or unsure, a fail also with its impact
-            and suggested_fix, like {fail}. One answer for each item and skill. The answers it records are kept, so
-            don't send them again. Returns how many answers it recorded; the earlier answers that a later fail
-            replaced (changed); the ones it refused, by why, to give again fixed; the ones
-            it didn't take because this part doesn't ask them (not_asked), by why, so check their ids and skills
-            against what the tools listed; the items still without an answer (unanswered), each with the skills it
-            still needs; and the fails it recorded without their impact (needs_impact), to give again with it. When
+        def record_findings(answers: dict[str, answer_type]):  # pyright: ignore[reportInvalidTypeForm]
+            """Records your answers, in answers by item id, like {example}: each answer an object that starts with
+            its reason, and then gives its verdict: pass, fail or unsure, a fail also with its impact and
+            suggested_fix, like {fail}. One answer for each item. The answers it records are kept, so don't send them
+            again. Returns how many answers it recorded; the earlier answers that a later fail replaced (changed); the
+            ones it refused, by why, to give again fixed; the ones it didn't take because this part doesn't ask them
+            (not_asked), by why, so check their ids against what the tools listed; the items still without an answer
+            (unanswered); and the fails it recorded without their impact (needs_impact), to give again with it. When
             nothing is unanswered, call submit_findings.
 
             Args:
-                answers: By the item's id, its answer for each skill the tools listed for it.
+                answers: By the item's id, its answer.
             """
 
         def record_as_given(answers=None, **items):
@@ -288,8 +244,27 @@ class Toolkit:
         return Tool.from_schema(record_as_given, name=shown.name, description=shown.description,
                                 json_schema=shown.parameters_json_schema)
 
+def page_links(work):
+    # by id: every link on the page, as the browser shows it and as the link checker requested it
+    page_url = work.url
+    checker = work.analyzers["links"].links if work.collected["links"] else []
+    checks = {url_key(link["url"]): link["check"] for link in checker}
+    content = work.analyzers["accessibility"].content
+    shown = [] if content is None or work.lands_on else content["links"]
+    links, seen = [], set()
+    for link in shown:
+        url = urldefrag(link["href"])[0]
+        check = None
+        if urlsplit(url).scheme in WEB and not same_page(url, page_url):
+            check = checks.get(url_key(url)) or check_url(url)
+        links.append({"url": url, "text": link["text"], "shown": link, "check": check})
+        seen.add(url_key(url))
+    links += [{"url": link["url"], "text": link["text"] or "", "shown": None, "check": link["check"]}
+              for link in checker if link["tag"] == "a" and url_key(link["url"]) not in seen]
+    return dict(with_ids(links, "link"))
+
 class LinkTools(Toolkit):
-    tools_given = ("list_links", "get_link_context", "get_destination_summary")
+    tools_given = ("list_links", "get_destination_summary")
     listing = ("list_links",)
     checks = ("links", "accessibility")
     example_ids = ("link-3", "link-7")
@@ -305,91 +280,31 @@ class LinkTools(Toolkit):
         return None
 
     def items(self):
-        page_url = self.work.url
-        checker = self.work.analyzers["links"].links if self.work.collected["links"] else []
-        checks = {url_key(link["url"]): link["check"] for link in checker}
-        shown = [] if self.content is None or self.work.lands_on else self.content["links"]
-        links, seen = [], set()
-        for link in shown:
-            url = urldefrag(link["href"])[0]
-            check = None
-            if urlsplit(url).scheme in WEB and not same_page(url, page_url):
-                check = checks.get(url_key(url)) or check_url(url)
-            links.append({"url": url, "text": link["text"], "shown": link, "check": check})
-            seen.add(url_key(url))
-        links += [{"url": link["url"], "text": link["text"] or "", "shown": None, "check": link["check"]}
-                  for link in checker if link["tag"] == "a" and url_key(link["url"]) not in seen]
-        self.links = dict(with_ids(links, "link"))
-
-        purpose, redirects, soft_404s, mismatches = [], [], [], []
-        for item_id, link in self.links.items():
-            url, check, shown = link["url"], link["check"], link["shown"]
-            if shown is not None and not (check is not None and check["verdict"] in NOT_WORKING):
-                purpose.append((item_id, {**item_for_model(without(shown, "selector", "href"), "text"), "url": url},
-                                {"selector": shown["selector"], "url": url}))
-            if check is None:
-                continue
-            if check["verdict"] == "redirect":
-                redirects.append((item_id, {"url": url, "text": link["text"]},
-                                  {"url": url, "links": [url], "rule": redirect_rule({"url": url, "check": check},
-                                                                                     {url: check})}))
-            if leads_to_page({"tag": "a", "check": check}):
-                # a page is the same soft-404 question whichever link leads to it
-                soft_404s.append((item_id, {"url": check["final_url"]},
-                                  {"url": check["final_url"], "links": [url], "rule": "soft-404"}))
-                if link["text"] and (check["title"] or check["heading"]):
-                    mismatches.append((item_id, {"url": url, "text": link["text"]},
-                                       {"url": url, "links": [url], "rule": "text-mismatch"}))
-        self.ask("soft-404", soft_404s)
-        self.ask("redirect", [entry for entry in redirects if not self.known_needless(entry[0], "redirect")])
-        self.ask("text-mismatch", [entry for entry in mismatches if not self.known_needless(entry[0], "text-mismatch")])
-        self.ask("link-purpose", purpose)
+        # every link that leads to a web page that answers, redirected or not: broken ones are the link checker's
+        self.links = page_links(self.work)
+        self.ask("destination", [(item_id, {"url": link["url"], "text": link["text"]},
+                                  {"url": link["url"], "rule": "destination"})
+                                 for item_id, link in self.links.items()
+                                 if link["check"] is not None and leads_to_page({"tag": "a", "check": link["check"]})])
 
     def row(self, item_id):
         link, check = self.links[item_id], self.links[item_id]["check"]
-        row = {"id": item_id, "text": link["text"]}
-        if link["shown"] and link["shown"].get("aria_label"):
-            row["aria_label"] = link["shown"]["aria_label"]  # screen readers read it instead of the text
-        row["url"] = link["url"]
-        if check is not None:
-            if check["status"] is not None:
-                row["status"] = check["status"]
-            elif check["error"]:
-                row["error"] = check["error"][:80]
-            if check["redirects"]:
-                row["redirects"] = len(check["redirects"])
-            if check["final_url"] and check["final_url"] != link["url"]:
-                row["final_url"] = check["final_url"]
-        row["skills"] = self.needs[item_id]
+        row = {"id": item_id, "text": link["text"], "url": link["url"]}
+        if check["redirects"]:
+            row["redirects"] = len(check["redirects"])
+        if check["final_url"] and check["final_url"] != link["url"]:
+            row["final_url"] = check["final_url"]
         return row
-
-    def context(self, item_id):
-        link = self.links[item_id]
-        shown = link["shown"]
-        if shown is None:
-            return {"text": link["text"], "error": "the browser doesn't show this link, so it has no context"}
-        context = item_for_model({key: shown.get(key) for key in ("text", "aria_label", "title", "context", "heading")},
-                                 "text")
-        if len(context) == 1:
-            context["note"] = "it has no title, no text around it and no heading"
-        return context
 
     def destinations(self, ids):
         # each page these links lead to once, by the URL they ended on, with the ids and texts of the links to it
-        pages, files, errors = {}, [], []
+        pages, errors = {}, []
         for item_id in dict.fromkeys(ids):
             if item_id not in self.batch:
                 errors.append({"id": item_id, "error": "no item with this id was listed"})
                 continue
             link = self.links[item_id]
             check = link["check"]
-            if check is not None and check["verdict"] in ("ok", "redirect") and not leads_to_page(
-                    {"tag": "a", "check": check}):
-                files.append({"id": item_id, "text": link["text"], "note": "it leads to a file, not a web page"})
-                continue
-            if check is None or not leads_to_page({"tag": "a", "check": check}):
-                errors.append({"id": item_id, "text": link["text"], "error": "it doesn't lead to a web page that works"})
-                continue
             if item_id not in self.read:
                 self.read.add(item_id)
                 self.run.read.append(item_id)
@@ -398,28 +313,19 @@ class LinkTools(Toolkit):
                 **filled({key: check[key] for key in ("status", "title", "heading", "words", "word_count")}),
                 "links": []})
             page["links"].append({"id": item_id, "text": link["text"]})
-        return filled({"pages": list(pages.values()) or None, "files": files or None, "errors": errors or None})
+        return filled({"pages": list(pages.values()) or None, "errors": errors or None})
 
     def refused(self, entry):
-        if entry.skill in ("soft-404", "text-mismatch") and entry.verdict != "unsure" and entry.item_id not in self.read:
+        if entry.verdict != "unsure" and entry.item_id not in self.read:
             return ("you haven't read the page it leads to: read it with get_destination_summary, or answer "
                     "unsure")
         return None
 
-    def needless_after_fail(self, skill):
-        return NEEDLESS_AFTER_FAIL.get(skill, ())
-
-    def known_needless(self, item_id, skill):
-        by_id = self.work.questions.answers.by_id
-        return any(skill in later and getattr(by_id.get(element_id(item_id, earlier)), "verdict", None) == "fail"
-                   for earlier, later in NEEDLESS_AFTER_FAIL.items())
-
     def tools(self):
         def list_links(url: str):
-            """Lists the links on the page to check, each with an id, its text, its aria_label if it has one, its
-            URL, the status its URL answered with, how many redirects it took and the URL it ended on, if it moved,
-            and the skills it needs an answer for. A link with no status couldn't be requested, or isn't a web
-            address, like an email link. Links already judged on other pages of the site are left out.
+            """Lists the links on the page to check, each with an id, its text, its URL and, if it was redirected,
+            how many redirects it took and the URL it ended on (final_url). Only links to a web page that answers
+            are listed, and links already judged on other pages of the site are left out.
 
             Args:
                 url: The URL of the page you were asked to check.
@@ -429,16 +335,6 @@ class LinkTools(Toolkit):
                 return error
             return filled({"page": self.run.url, "links": [self.row(item_id) for item_id in self.batch],
                            "already_judged_elsewhere": self.left_out() or None, "part": self.run.batch})
-
-        def get_link_context(ids: list[str]):
-            """Returns the context of the links with these ids, as list_links listed them: each one's text and
-            aria_label again, its title attribute, the text around it (context: the sentence, paragraph, list item or
-            table cell it is in) and the heading of its section. Fields a link doesn't have are left out.
-
-            Args:
-                ids: The ids of the links, like link-3.
-            """
-            return {"links": self.looked_up(ids, "get_link_context", self.context)}
 
         def get_destination_summary(ids: list[str]):
             """Reads the pages that the links with these ids lead to, as list_links listed them. Returns each page
@@ -452,7 +348,78 @@ class LinkTools(Toolkit):
             self.run.tool_calls["get_destination_summary"] += 1
             return self.destinations(ids)
 
-        return [Tool(list_links), Tool(get_link_context), Tool(get_destination_summary)]
+        return [Tool(list_links), Tool(get_destination_summary)]
+
+class LinkPurposeTools(Toolkit):
+    tools_given = ("list_links", "get_link_context")
+    listing = ("list_links",)
+    checks = ("links", "accessibility")  # the link checker's results leave out the broken links
+    example_ids = ("link-3", "link-7")
+
+    def __init__(self, work, skills):
+        super().__init__(work, skills)
+        self.links = {}
+
+    def items(self):
+        self.links = page_links(self.work)
+        self.ask("link-purpose", [
+            (item_id, {**item_for_model(without(link["shown"], "selector", "href"), "text"), "url": link["url"]},
+             {"selector": link["shown"]["selector"], "url": link["url"]})
+            for item_id, link in self.links.items()
+            if link["shown"] is not None
+            and not (link["check"] is not None and link["check"]["verdict"] in NOT_WORKING)
+            and any(link["shown"].get(key) for key in ("text", "aria_label", "image_alt", "title"))])
+
+    def row(self, item_id):
+        link = self.links[item_id]
+        row = {"id": item_id, "text": link["text"],
+               **{key: link["shown"][key] for key in ("aria_label", "image_alt") if link["shown"].get(key)}}
+        same = [other for other in self.skill_of if other != item_id and link["text"].strip()
+                and self.links[other]["text"].strip().casefold() == link["text"].strip().casefold()
+                and url_key(self.links[other]["url"]) != url_key(link["url"])]
+        if same:
+            row["same_text_as"] = same
+        return row
+
+    def context(self, item_id):
+        shown = self.links[item_id]["shown"]
+        context = item_for_model({key: shown.get(key) for key in ("text", "aria_label", "image_alt", "title",
+                                                                  "context", "heading")}, "text")
+        if len(context) == 1:
+            context["note"] = "it has no title, no text around it and no heading"
+        return context
+
+    def tools(self):
+        def list_links(url: str):
+            """Lists the links on the page to check, each with an id, its text, its aria_label if it has one, the
+            alt of its image if the link has no text but an image (image_alt), and the ids of the other links on the
+            page with the same text that lead somewhere else (same_text_as). Links already judged on other pages of
+            the site are left out.
+
+            Args:
+                url: The URL of the page you were asked to check.
+            """
+            error = self.page_error(url, "list_links")
+            if error:
+                return error
+            return filled({"page": self.run.url, "links": [self.row(item_id) for item_id in self.batch],
+                           "already_judged_elsewhere": self.left_out() or None, "part": self.run.batch})
+
+        def get_link_context(ids: list[str]):
+            """Returns the context of the links with these ids, as list_links listed them, same_text_as included:
+            each one's text, aria_label and image_alt again, its title attribute, the text around it (context: the
+            sentence, paragraph, list item or table cell it is in) and the heading of its section. Fields a link
+            doesn't have are left out.
+
+            Args:
+                ids: The ids of the links, like link-3.
+            """
+            self.run.tool_calls["get_link_context"] += 1
+            return {"links": [{"id": item_id, **self.context(item_id)} if item_id in self.skill_of
+                              else {"id": item_id, "error": "no link with this id was listed"}
+                              for item_id in dict.fromkeys(ids)]}
+
+        return [Tool(list_links), Tool(get_link_context)]
 
 class PageTools(Toolkit):
     tools_given = ("get_page_meta", "get_headings", "get_text_sample")
@@ -464,11 +431,12 @@ class PageTools(Toolkit):
         return ((("get_page_meta",) if {"page-title", "page-language"} & set(self.skills) else ())
                 + (("get_headings",) if "heading" in self.skills else ()))
 
-    def example_pairs(self):
+    @property
+    def example_ids(self):
         skills = list(self.skills)
         if len(skills) > 1:
-            return [(self.EXAMPLE_IDS[skill][0], skill) for skill in skills[:2]]
-        return [(item_id, skills[0]) for item_id in self.EXAMPLE_IDS[skills[0]]]
+            return [self.EXAMPLE_IDS[skill][0] for skill in skills[:2]]
+        return list(self.EXAMPLE_IDS[skills[0]])
 
     def items(self):
         content = self.content
@@ -564,7 +532,8 @@ class ImageTools(Toolkit):
         self.images = dict(with_ids(self.content["images"], "img"))
         self.ask("alt-text", [(item_id, item_for_model(without(image, "selector"), "link_text"),
                                {"selector": image["selector"]})
-                              for item_id, image in self.images.items()])
+                              for item_id, image in self.images.items()
+                              if image["alt"] is not None and image["link_text"] != ""])
 
     def row(self, item_id):
         image = self.images[item_id]
@@ -589,8 +558,9 @@ class ImageTools(Toolkit):
     def tools(self):
         def list_images(url: str):
             """Lists the images on the page to check, each with an id, its file name, its alt text and whether it
-            is in a link (in_link). An image with no alt field has no alt attribute at all, while one with an empty
-            alt has alt="". Images already judged on other pages of the site are left out.
+            is in a link (in_link). An empty alt is alt="". Images with no alt attribute, and images that are all
+            there is in a link, are left out, since other checks judge them, and so are images already judged on
+            other pages of the site.
 
             Args:
                 url: The URL of the page you were asked to check.
@@ -603,9 +573,8 @@ class ImageTools(Toolkit):
 
         def get_image_context(ids: list[str]):
             """Returns the context of the images with these ids, as list_images listed them: each one's file name and
-            alt again (with no alt field, the image has no alt attribute), its caption, the text around it (context),
-            the heading of its section and, for an image in a link, the link's text (link_text: empty when the image
-            is all there is in the link) and the URL it leads to (link_url). Fields an image doesn't have are left
+            alt again, its caption, the text around it (context), the heading of its section and, for an image in a
+            link, the link's text (link_text) and the URL it leads to (link_url). Fields an image doesn't have are left
             out.
 
             Args:
@@ -615,77 +584,5 @@ class ImageTools(Toolkit):
 
         return [Tool(list_images), Tool(get_image_context)]
 
-class AxeReviewTools(Toolkit):
-    tools_given = ("get_rule_help", "get_element_html", "get_computed_styles")
-    example_ids = ("review-3", "review-7")
-
-    def unavailable(self):
-        if self.work.lands_on:
-            return "lands on another page", None, self.work.lands_on
-        if self.axe is None:
-            return "failed", "axe-core couldn't run on the page", None
-        return None
-
-    def items(self):
-        html_chars = ACCESSIBILITY.max_html_chars
-        self.nodes = dict(with_ids([(rule, node) for rule in self.axe["incomplete"] for node in rule["nodes"]],
-                                   "review"))
-        # the rule's own WCAG criteria and help page, from axe-core, rather than the skill's
-        self.ask("axe-needs-review", [
-            (item_id, {"rule": rule["id"], "html": node["html"][:html_chars], "problems": check_messages(node)},
-             {"rule": rule["id"], "wcag": wcag_tags(rule), "selector": axe_selector(node),
-              "html": node["html"][:html_chars], "summary": node.get("failureSummary"), "help": rule["help"],
-              "help_url": rule.get("helpUrl")})
-            for item_id, (rule, node) in self.nodes.items()])
-
-    def task_text(self):
-        items = [{"id": item_id, "rule": self.nodes[item_id][0]["id"], "selector": axe_selector(self.nodes[item_id][1]),
-                  "message": " ".join(check_messages(self.nodes[item_id][1]))} for item_id in self.batch]
-        return ("\n\nThe items axe-core couldn't decide:\n"
-                + "\n".join(json.dumps(item, ensure_ascii=False) for item in items))
-
-    def tools(self):
-        rules = {rule["id"]: rule for rule in self.axe["incomplete"]}
-
-        def get_rule_help(rule: str):
-            """Returns axe-core's explanation of a rule, as the task names it: what the rule checks, and why it
-            matters.
-
-            Args:
-                rule: The rule's id, like color-contrast.
-            """
-            self.run.tool_calls["get_rule_help"] += 1
-            if rule not in rules:
-                return {"error": f"no item in the task has the rule {rule!r}; their rules are {', '.join(rules)}"}
-            return {"rule": rule, "help": rules[rule]["help"], "description": rules[rule]["description"]}
-
-        def get_element_html(ids: list[str]):
-            """Returns the HTML of the elements with these ids, as the task lists them.
-
-            Args:
-                ids: The ids of the items, like review-3.
-            """
-            return {"elements": self.looked_up(ids, "get_element_html", lambda item_id: {
-                "html": self.nodes[item_id][1]["html"][:ACCESSIBILITY.max_html_chars]})}
-
-        async def get_computed_styles(ids: list[str]):
-            """Returns how the elements with these ids, as the task lists them, are shown on the page: their text
-            colour, the background colour behind them and whether there is a background image behind them, their
-            font size and weight, opacity, visibility and display, and their width and height in pixels.
-
-            Args:
-                ids: The ids of the items, like review-3.
-            """
-            wanted = [item_id for item_id in dict.fromkeys(ids) if item_id in self.batch]
-            selectors = {item_id: axe_selector(self.nodes[item_id][1]) for item_id in wanted}
-            found = await computed_styles(self.run.url, list(dict.fromkeys(selectors.values()))) if wanted else None
-
-            def styles(item_id):
-                if found["styles"] is None:
-                    return {"error": f"the page couldn't be read: {found['error'] or 'no styles came back'}"}
-                return found["styles"].get(selectors[item_id]) or {"error": "nothing on the page matches its selector"}
-            return {"elements": self.looked_up(ids, "get_computed_styles", styles)}
-
-        return [Tool(get_rule_help), Tool(get_element_html), Tool(get_computed_styles)]
-
-TOOLKITS = {"link-agent": LinkTools, "page-agent": PageTools, "image-agent": ImageTools, "axe-review": AxeReviewTools}
+TOOLKITS = {"link-agent": LinkTools, "link-purpose-agent": LinkPurposeTools, "page-agent": PageTools,
+            "image-agent": ImageTools}

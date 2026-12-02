@@ -24,6 +24,7 @@ TITLES = {  # axe-core's rules are titled with its own name for them
     "redirect-to-login": "Links that redirect to a sign-in page",
     "other": "Links that redirect somewhere other than they promise",
     "text-mismatch": "Links whose text doesn't match where they lead",
+    "destination": "Links that don't lead to what they promise",
     "alt-text": "Images whose alt text doesn't say what they add",
     "link-purpose": "Links whose purpose isn't clear",
     "page-title": "Page titles that don't say what the page is about",

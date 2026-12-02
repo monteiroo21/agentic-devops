@@ -61,9 +61,12 @@
                          // for the fleet's image agent only: the other modes leave these two out
                          caption: caption ? clean(caption.innerText) || null : null, link_url: link ? link.href : null});
         } else {
-            links.push({selector: selector(el), text: clean(el.innerText), href: el.href,
+            const text = clean(el.innerText);
+            links.push({selector: selector(el), text, href: el.href,
                         aria_label: el.getAttribute("aria-label"), title: el.getAttribute("title"),
-                        context: context(el), heading: headingFor(el)});
+                        context: context(el), heading: headingFor(el),
+                        // for the fleet's link-purpose agent only: a link with no text is named by its image's alt
+                        image_alt: text ? null : el.querySelector("img")?.getAttribute("alt") ?? null});
         }
     }
     // the start of the text under each heading, to judge whether the heading describes it: each piece of text

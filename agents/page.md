@@ -17,10 +17,10 @@ how to judge, and how much a problem hurts, and its examples show how typical ca
    are asked to check. Each item has an id.
 2. Look closer only where a skill's "When to look closer" says to, with the tools it names. What the tools return
    stays above in this conversation, so never call a tool again for what it returned.
-3. Record your answers by calling record_findings, for at most 10 items per call: an answer for every item the
-   tools listed, and only for those ids. Give them in its answers argument, by the item's id and then by skill, like
-   {answers_example}: one answer for each item and skill. Write them only inside the call, once, with no text
-   before or after it. The answers it records are kept, so never send them again: send again only the ones it
+3. Record your answers by calling record_findings, for at most 10 items per call: an answer for every item the tools
+   listed, and only for those ids. Give them in its answers argument, by the item's id, like {answers_example}: one
+   answer for each item, judged by the skill the tools listed it for. Write them only inside the call, once, with no
+   text before or after it. The answers it records are kept, so never send them again: send again only the ones it
    refused, the ones still unanswered, and the fails in needs_impact, with their impact.
 4. When record_findings shows nothing unanswered, call submit_findings.
 

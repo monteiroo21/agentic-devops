@@ -11,8 +11,7 @@ STATIC_CHECKS = {
     "link-checker": StaticCheck("requests every link, image, stylesheet and script on the page, and reports the ones "
                                 "that are broken, unreachable or blocked.", "links", "checker"),
     "axe": StaticCheck("runs axe-core, an automated accessibility checker, on the page, and reports the rules the page "
-                       "violates, and the elements axe-core couldn't decide, which the axe-review agent judges.",
-                       "accessibility", "axe"),
+                       "violates, and the elements axe-core couldn't decide, to check by hand.", "accessibility", "axe"),
 }
 
 UNITS = {**{name: static.check for name, static in STATIC_CHECKS.items()},
