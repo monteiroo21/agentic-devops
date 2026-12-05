@@ -551,12 +551,14 @@ class AccessibilityAnalyzer(Analyzer):
     # Workflow
 
     def collect(self):
-        axe_result = asyncio.run(run_axe(self.args.url))
+        axe_result = asyncio.run(run_axe(self.args.url)) if getattr(self.args, "collect_axe", True) else None
         content_result = asyncio.run(get_page_content(self.args.url))
         for tool_name, result in (("run_axe", axe_result), ("get_page_content", content_result)):
-            if result["error"]:
+            if result is not None and result["error"]:
                 print(f"====={tool_name} could not load {self.args.url}: {result['error']}=====")
-        self.axe, self.content = axe_result["axe"], content_result["content"]
+        if axe_result is not None:
+            self.axe = axe_result["axe"]
+        self.content = content_result["content"]
         # a page that ends on another page checked on its own, like one that refreshes to the home page, isn't
         # judged again
         landed = content_result["final_url"]
@@ -565,6 +567,13 @@ class AccessibilityAnalyzer(Analyzer):
             self.lands_on = landed
             return False
         return self.axe is not None or self.content is not None
+
+    def collect_axe(self):
+        result = asyncio.run(run_axe(self.args.url))
+        if result["error"]:
+            print(f"=====run_axe could not load {self.args.url}: {result['error']}=====")
+        self.axe = result["axe"]
+        return self.axe is not None
 
     def instructions(self, skill_name, ids):
         skill = SKILLS[skill_name]

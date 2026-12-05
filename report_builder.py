@@ -1,30 +1,34 @@
 import time
 from collections import Counter
 from pydantic import BaseModel
-from catalogue import STATIC_CHECKS, UNITS, names_to_units
+from catalogue import STATIC_CHECKS, UNITS
 from common import report_fields, report_path, without
 from analyzers.accessibility import undecided_findings
 from orchestrator import CHECKS, PageResult, SiteReport
 from report_page import report_page
+from result import judge_run
 from specialists import AGENTS, USAGE, RatedVerdict
 from workflow import Memory, Questions, page_report
 
 RAN = ("checked", "nothing to check", "nothing new", "lands on another page")  # a run that needn't be repeated
 
 class LeftOut(BaseModel):
-    name: str  # a static check, agent or skill
-    pages: list[str]  # the ids of the pages, or ["all"] for every page with status 200 and HTML
+    name: str  # an area of the site
     reason: str
 
 class FleetReport(SiteReport):
     mode: str = "fleet"
-    request: str  # what the user asked for
+    site: dict | None  # the site file
     thread_id: str  # the run's id in the checkpoints
     resumed: bool = False  # whether the run stopped and was resumed: its durations then only count the last process
-    error: str | None = None  # why the run stopped early, like when the coordinator handed in no plan
-    plan: dict | None  # the coordinator's ExecutionPlan
+    error: str | None = None  # why the run stopped early, like when the orchestrator handed in no plan
+    stopped_early: str | None = None  # the problem it stopped at, when the site file asks it to stop at the first fail
+    plan: dict | None  # the orchestrator's SitePlan
+    result: str  # PASS, WARNING, FAIL, or ERROR when the run stopped before it had a plan
+    result_why: str
+    by_persona: list[dict]  # each persona's areas, with the problems found on their pages
     worker_backend: str = "ollama"  # where the agents' model ran: ollama on this machine, or gemini in the cloud
-    left_out: list[LeftOut]  # what the plan didn't run, with the coordinator's reasons
+    left_out: list[LeftOut]  # the areas the orchestrator left out, with its reasons
     agents: dict[str, list[str]]  # each agent's skills
     static_check_coverage: dict[str, dict[str, int]]  # per static check: its pages by how the run ended
     agent_coverage: dict[str, dict[str, dict[str, int]]]  # per agent and skill: its pages by how it ended, its items
@@ -68,13 +72,12 @@ class ReportBuilder:
         self.runs = [report["run"] for report in reports]
         self.workspace.memory = memory_of(state, reports)
         plan = state.get("plan")
-        self.left_out = [LeftOut(name=entry["name"], pages=["all"], reason=entry["reason"])
-                         for entry in plan["left_out"]] if plan else []
+        self.left_out = [LeftOut(name=entry["area"], reason=entry["why"]) for entry in plan["left_out"]] if plan else []
+        self.picked = {page_id for area in plan["areas"] for page_id in area["pages"]} if plan else set()
 
     def left_out_pairs(self):
-        # by (static check or skill, page id): why the plan didn't run it there
-        return {(unit, page_id): entry.reason for entry in self.left_out for unit in names_to_units(entry.name)
-                for page_id in self.workspace.to_analyze()}
+        return {(unit, page_id): "the orchestrator didn't pick this page" for unit in UNITS
+                for page_id in self.workspace.to_analyze() if page_id not in self.picked}
 
     def page_result(self, page_id, page, left_out):
         # per check, whether all, some or none of its static checks and skills ran on the page, and why not
@@ -136,6 +139,7 @@ class ReportBuilder:
         left_out = self.left_out_pairs()
         items = list(workspace.memory.items.values())
         findings = workspace.fact_findings() + workspace.item_findings()
+        result, result_why, by_persona = judge_run(findings, state, workspace.pages, workspace.page_ids)
         totals, by_worker = Counter(), {}
         for run in self.runs:
             used = {key: run[key] for key in (*USAGE, "model_s", "collect_s")}
@@ -144,6 +148,9 @@ class ReportBuilder:
         for run in static_runs:
             totals["collect_s"] += run["collect_s"]
             by_worker.setdefault(run["check"], Counter())["collect_s"] += run["collect_s"]
+            used = {key: run.get(key, 0) for key in (*USAGE, "model_s")}  # the agent's call to the check's tool
+            totals.update(used)
+            by_worker.setdefault(run.get("agent", run["check"]), Counter()).update(used)
         coverage = {
             "pages": {"found": len(workspace.pages), "to_analyze": len(workspace.to_analyze())},
             "items": {"elements_judged": sum(len(item["elements"]) for item in items)},  # across pages
@@ -157,7 +164,8 @@ class ReportBuilder:
                                            for page_id in workspace.to_analyze())
             return counts
 
-        static_check_coverage = {name: pages_by_status(name, ("checked", "lands on another page", "failed"))
+        static_check_coverage = {name: pages_by_status(name, ("checked", "lands on another page", "failed",
+                                                               "not called"))
                                  for name in STATIC_CHECKS}
         agent_coverage = {agent.name: {skill: {
             **pages_by_status(skill, (*RAN, "partly answered", "failed")),
@@ -173,11 +181,15 @@ class ReportBuilder:
             rejected_submissions=usage["rejected_submissions"],
             unbacked_claims=usage["unbacked_claims"],
             text_replies=usage["text_replies"],
-            request=state["request"],
+            site=state.get("site"),
             thread_id=context.thread_id,
             resumed=context.resumed,
             error=state.get("error"),
+            stopped_early=state.get("stopped"),
             plan=state.get("plan"),
+            result=result,
+            result_why=result_why,
+            by_persona=by_persona,
             worker_backend=args.worker_backend,
             left_out=self.left_out,
             agents={agent.name: list(agent.skills) for agent in AGENTS.values()},
@@ -216,4 +228,5 @@ def write_report(state, context):
     page = path.with_suffix(".html")
     page.write_text(report_page(report.model_dump(mode="json")))
     print(f"=====Report saved to {path}, and as a page to {page}=====")
+    print(f"=====Result: {report.result}, {report.result_why}=====")
     return path

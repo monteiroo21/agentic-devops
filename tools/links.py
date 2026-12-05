@@ -5,6 +5,7 @@ import httpx
 import lxml.html
 from bs4 import BeautifulSoup
 from common import CONFIG
+from tools.browser import first_line, render_once
 
 LINKS = CONFIG.links
 ACTION_PATTERNS = [re.compile(pattern, re.IGNORECASE) for pattern in CONFIG.crawl.skip_patterns]
@@ -13,14 +14,11 @@ class ActionRefused(Exception):
     pass
 
 def action_pattern(url, patterns=ACTION_PATTERNS):
-    # the skip pattern the URL's path and query match, like log-?out for /logout, or None
     parts = urlsplit(url)
     target = parts.path + (f"?{parts.query}" if parts.query else "")
     return next((pattern.pattern for pattern in patterns if pattern.search(target)), None)
 
 def refuse_actions(request):
-    # runs before every request, each redirect included: a GET to a URL that looks like an action, like a logout
-    # link, could change something on the site, so it is never sent
     pattern = action_pattern(str(request.url))
     if pattern:
         raise ActionRefused(f"not requested: {request.url} looks like an action (matches {pattern!r})")
@@ -35,7 +33,6 @@ client = httpx.Client(
 IGNORED_LINK_RELS = {"preconnect", "dns-prefetch"}
 HIDDEN_FIELDS = {"verdict", "time_ms", "words", "word_count"}
 
-# Set by remember_results for a site run, so a URL that many of its pages link to is only requested once
 known_checks = None
 known_texts = None
 
@@ -79,7 +76,6 @@ def check_url(url):
     return known_or_new(known_checks, url, lambda: request_url(url))
 
 def request_url(url):
-    # one GET per link, like a browser; HTML pages also give their title, first heading, first words and word count
     result = {"url": url, "status": None, "final_url": None, "redirects": [], "content_type": None,
               "title": None, "heading": None, "words": None, "word_count": None, "error": None, "time_ms": None,
               "verdict": None}
@@ -95,7 +91,6 @@ def request_url(url):
     except ActionRefused as e:
         result.update(error=str(e), verdict="skipped")
     except Exception as e:
-        # DNS failures, refused connections, SSL errors, invalid URLs, ...
         result.update(error=str(e) or type(e).__name__, verdict="unreachable")
     else:
         if response.status_code in (403, 429):
@@ -133,9 +128,13 @@ def extract_links(url):
     if "text/html" not in response.headers.get("content-type", ""):
         return {"url": url, "final_url": str(response.url), "error": "not an HTML page", "links": []}
 
-    page_url = str(response.url)  # after redirects, so relative links resolve correctly
     try:
-        doc = lxml.html.fromstring(response.content, base_url=page_url)
+        page_url, html = render_once(str(response.url), LINKS.timeout_s, LINKS.user_agent)
+    except Exception as e:
+        return {"url": url, "final_url": str(response.url), "error": f"Chromium could not load the page: "
+                f"{first_line(e)}", "links": []}
+    try:
+        doc = lxml.html.fromstring(html, base_url=page_url)
     except Exception as e:
         return {"url": url, "final_url": page_url, "error": f"could not parse the page: {e}", "links": []}
     doc.make_links_absolute(handle_failures="ignore")
@@ -173,9 +172,8 @@ def fetch_page_text(url, max_chars=LINKS.max_page_text_chars):
     return known_or_new(known_texts, (url, max_chars), lambda: read_page_text(url, max_chars))
 
 def read_page_text(url, max_chars):
-    # returns the page's title and a short piece of its visible text
     result = {"url": url, "final_url": None, "status": None, "content_type": None,
-              "title": None, "heading": None, "text": None, "truncated": False, "error": None}
+              "title": None, "heading": None, "text": None, "truncated": False, "word_count": None, "error": None}
     try:
         response = client.get(url)
     except Exception as e:
@@ -187,7 +185,15 @@ def read_page_text(url, max_chars):
     if "text/html" not in content_type:
         return result  # PDFs, images, ...: no text to read
 
-    soup = page_soup(response.text)
+    html = response.text
+    if response.is_success:
+        try:
+            final_url, html = render_once(str(response.url), LINKS.timeout_s, LINKS.user_agent)
+        except Exception as e:
+            result["error"] = f"Chromium could not load the page: {first_line(e)}"
+            return result
+        result["final_url"] = final_url
+    soup = page_soup(html)
     title, heading = title_and_heading(soup)
     text = main_text(soup)
     result.update(
@@ -195,6 +201,7 @@ def read_page_text(url, max_chars):
         heading=heading,
         text=text[:max_chars],
         truncated=len(text) > max_chars,
+        word_count=len(text.split()),
     )
     return result
 
@@ -206,7 +213,6 @@ def compact(result, leave_out=()):
     return kept
 
 def link_for_model(link):
-    # a link and its check as one object, since the check repeats the link's URL
     return {**compact(link, leave_out=("attribute", "check")), **compact(link["check"], leave_out=("url",))}
 
 def page_links_for_model(page):

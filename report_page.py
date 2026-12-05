@@ -81,6 +81,8 @@ details.group[open] > summary { border-bottom: 1px solid var(--hairline); }
 ol.findings { list-style: none; margin: 0; padding: 0; }
 .card { margin-top: 12px; padding: 12px 16px; }
 .card .top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.result { font-size: 16px; margin: 12px 0 0; }
+.result strong { border: 1px solid var(--border); border-radius: 4px; padding: 1px 8px; margin-right: 6px; }
 .tag { font-size: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; color: var(--ink-2); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
 dl.facts dt { color: var(--ink-2); }
@@ -227,8 +229,12 @@ class ReportPage:
             facts.append(("Why", escape(why)))
         if finding.get("suggested_fix"):
             facts.append(("Fix", escape(finding["suggested_fix"])))
+        if finding.get("areas"):
+            facts.append(("Areas", escape(", ".join(finding["areas"]))))
         facts.append(("Found by", self.found_by(finding)))
         top = [badge(impact_of(finding))] if finding["severity"] in PROBLEMS else []
+        if finding.get("fails_run"):
+            top.append('<span class="tag">Fails the run</span>')
         if finding.get("likely_intentional"):
             top.append('<span class="tag">Looks deliberate</span>')
         rows = "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in facts)
@@ -255,7 +261,12 @@ class ReportPage:
         meta = (f'<a href="{escape(report["target"])}">{escape(report["target"])}</a> · {self.started()} · '
                 f'took {duration(report["duration_s"])} · orchestrator {escape(report["model"])}, '
                 f'{"agents" if self.fleet else "workers"} {escape(report["worker_model"])}')
-        return f'<header><h1>Site check of {escape(self.host)}</h1><p class="meta">{meta}</p>{self.tiles()}</header>'
+        result = ""
+        if self.fleet and report.get("result"):
+            result = (f'<p class="result"><strong>{escape(report["result"])}</strong>'
+                      f'{escape(report.get("result_why") or "")}</p>')
+        return (f'<header><h1>Site check of {escape(self.host)}</h1><p class="meta">{meta}</p>{result}{self.tiles()}'
+                '</header>')
 
     def tiles(self):
         counts = Counter(impact_of(finding) for finding in self.problems)
@@ -269,7 +280,7 @@ class ReportPage:
         listed = "".join(f'<li class="tile"><span class="label">{label}</span><span class="value">{value}</span>'
                          f'<span class="sub">{sub}</span></li>' for label, value, sub in tiles)
         to_analyze = [page for page in self.report["pages"]
-                      if page["status"] == 200 and page["content_type"] == "text/html"]
+                      if page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]]
         by_check = []
         for check, label in CHECKS.items():
             line = (f"{label}: {sum(finding['check'] == check for finding in self.problems)} problems on "
@@ -283,6 +294,10 @@ class ReportPage:
 
     def summary(self):
         narrative = self.report.get("narrative")
+        if self.fleet and self.report.get("stopped_early"):
+            return ('<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">The run '
+                    f'stopped at the first problem that fails it, as the site file asks: '
+                    f'{escape(self.report["stopped_early"])}. The checks after it didn\'t run.</p></section>')
         if self.fleet and not narrative:
             error = self.report.get("error")
             if not error:
@@ -294,6 +309,31 @@ class ReportPage:
         text = escape(narrative) if narrative else f"The orchestrator stopped before it wrote a summary, so {unfinished}."
         return (f'<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">{text}</p>'
                 '</section>')
+
+    def persona_section(self):
+        personas = self.report.get("by_persona") or []
+        if not personas:
+            return ""
+        parts = []
+        for entry in personas:
+            added = (f'<p class="note">Added by the orchestrator: {escape(entry["added_because"])}</p>'
+                     if entry.get("added_because") else "")
+            rows = []
+            for area in entry["areas"]:
+                impacts = [f'{area["by_impact"][impact]} {impact}' for impact in (*IMPACTS, "unrated")
+                           if area["by_impact"].get(impact)]
+                found = f'{area["problems"]}' + (f' ({", ".join(impacts)})' if impacts else "")
+                critical = ' <span class="tag">Critical</span>' if area["critical"] else ""
+                pages = ", ".join(self.link(url) for url in area["pages"])
+                rows.append(f'<tr><td>{escape(area["area"])}{critical}</td><td>{escape(area["why"])}</td>'
+                            f'<td>{pages}</td><td>{found}</td><td>{area["fail_the_run"]}</td></tr>')
+            parts.append(f'<h3>{escape(entry["persona"])}</h3>{added}<table><thead><tr><th scope="col">Area</th>'
+                         '<th scope="col">Why</th><th scope="col">Pages checked</th><th scope="col">Problems</th>'
+                         f'<th scope="col">Fail the run</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
+        return ('<section aria-labelledby="personas"><h2 id="personas">By persona</h2>'
+                '<p class="note">Each persona\'s areas, as the orchestrator matched them, with the problems found on '
+                'the pages checked there. A problem on pages of several areas, like one in the menu, counts in '
+                'each.</p>' + "".join(parts) + "</section>")
 
     def problems_section(self):
         parts = []
@@ -390,7 +430,8 @@ class ReportPage:
         return (f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
                 f'<title>Site check of {escape(self.host)}, {self.started()}</title>\n<style>{CSS}</style>\n'
-                f'</head>\n<body>\n{self.header()}\n<main>\n{self.summary()}\n{self.problems_section()}\n'
+                f'</head>\n<body>\n{self.header()}\n<main>\n{self.summary()}\n{self.persona_section()}\n'
+                f'{self.problems_section()}\n'
                 f'{self.review_section()}\n{self.notices_section()}\n{self.overturned_section()}\n'
                 f'{self.pages_section()}\n</main>\n{self.footer()}\n</body>\n</html>\n')
 

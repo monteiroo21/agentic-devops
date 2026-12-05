@@ -2,19 +2,13 @@ import asyncio
 from typing import Literal
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Send
-from coordinator import plan_checks
+from catalogue import STATIC_CHECKS
+from coordinator import plan_site, plan_summary, skills_for
 from executor.context import Context
 from executor.state import Part, State, Task
 from report_builder import write_report
-from specialists import AGENTS
-
-async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal["run_crawler", "build_report"]]:
-    plan, usage = await plan_checks(state["request"], runtime.context.lead)
-    if plan is None:
-        return Command(update={"error": "the coordinator handed in no plan", "plan_usage": dict(usage)},
-                       goto="build_report")
-    print(f"\n=====The coordinator's plan=====\n{plan.model_dump_json(indent=2)}")
-    return Command(update={"plan": plan.model_dump(), "plan_usage": dict(usage)}, goto="run_crawler")
+from result import critical_areas, first_fail, page_areas
+from site_file import SiteFile
 
 async def run_crawler(state: State, runtime: Runtime[Context]):
     workspace = runtime.context.workspace
@@ -23,22 +17,53 @@ async def run_crawler(state: State, runtime: Runtime[Context]):
     return {"pages": workspace.pages, "crawl": {"started_at": workspace.crawl["started_at"],
                                                 "reused": workspace.crawl_reused, "seconds": workspace.crawl_s}}
 
+async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal["decompose_plan", "build_report"]]:
+    workspace = runtime.context.workspace
+    if not workspace.to_analyze():
+        return Command(update={"error": "the crawl found no page to check"}, goto="build_report")
+    plan, usage = await plan_site(SiteFile.model_validate(state["site"]), workspace, runtime.context.lead)
+    if plan is None:
+        return Command(update={"error": "the orchestrator handed in no plan", "plan_usage": dict(usage)},
+                       goto="build_report")
+    print(f"\n=====The orchestrator's plan=====\n{plan_summary(plan, workspace.pages)}")
+    return Command(update={"plan": plan.model_dump(), "plan_usage": dict(usage)}, goto="decompose_plan")
+
 async def decompose_plan(state: State, runtime: Runtime[Context]):
-    plan, pages = state["plan"], runtime.context.workspace.to_analyze()
-    static_tasks = [{"check": check, "page": page_id} for check in plan["static_checks"] for page_id in pages]
-    tasks = []
-    for page_id in pages:
-        for entry in plan["agents"]:
-            tasks.append(Task(task=f"t{len(tasks) + 1}", agent=entry["agent"], page=page_id,
-                              skills=entry["skills"] or list(AGENTS[entry["agent"]].skills)))
+    plan, checks = state["plan"], state["site"]["checks"]
+    pages, tasks, planned = [], [], set()
+    for area in plan["areas"]:
+        for page_id in area["pages"]:
+            if page_id not in pages:
+                pages.append(page_id)
+            for agent in area["sub_agents"]:
+                skills = skills_for(agent, checks)
+                if skills and (agent, page_id) not in planned:
+                    planned.add((agent, page_id))
+                    tasks.append(Task(task=f"t{len(tasks) + 1}", agent=agent, page=page_id, skills=skills))
+    static_tasks = [{"check": name, "page": task["page"]} for task in tasks for name, static in STATIC_CHECKS.items()
+                    if static.agent == task["agent"] and static.check in checks]
+    print(f"\n====={len(tasks)} agent tasks and {len(static_tasks)} static checks on {len(pages)} pages=====")
     return {"static_tasks": static_tasks, "tasks": tasks}
 
-async def run_deterministic_tools(state: State, runtime: Runtime[Context]):
-    workspace, runs = runtime.context.workspace, []
+async def run_static_tools(state: State, runtime: Runtime[Context]) -> Command[Literal["split_into_parts",
+                                                                                     "build_report"]]:
+    workspace, runs, site, plan = runtime.context.workspace, [], state["site"], state["plan"]
+    areas_of, critical = page_areas(plan), critical_areas(plan)
     for entry in state["static_tasks"]:
-        print(f"\n=====Static check {entry['check']} on {entry['page']}=====")
-        runs.append(await workspace.run_static_check(entry["check"], entry["page"]))
-    return {"static_runs": runs}
+        static, url = STATIC_CHECKS[entry["check"]], workspace.pages[entry["page"]]["url"]
+        print(f"\n====={static.agent} calls {static.tool} on {url}=====")
+        run = await workspace.run_static_tool(entry)
+        runs.append(run)
+        if not site["result"]["stop_at_first_fail"] or run["status"] != "checked":
+            continue
+        in_critical = any(area in critical for area in areas_of.get(entry["page"], []))
+        failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), site, in_critical)
+        if failing:
+            why = (f"{entry['check']} found {failing.rule}" + (f" ({failing.impact})" if failing.impact else "")
+                   + f" on {url}, which matches a fail_when rule")
+            print(f"\n=====Stopping at the first fail: {why}=====")
+            return Command(update={"static_runs": runs, "stopped": why}, goto="build_report")
+    return Command(update={"static_runs": runs}, goto="split_into_parts")
 
 async def split_into_parts(state: State, runtime: Runtime[Context]):
     workspace, items, parts, reports = runtime.context.workspace, {}, [], []

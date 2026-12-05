@@ -1,9 +1,17 @@
 import json
+import time
+from collections import Counter
+from pydantic_ai import ModelRetry
+from agent import run_agent_async
 from catalogue import STATIC_CHECKS
+from common import CONFIG, read_prompt
 from executor.state import Part
 from orchestrator import Orchestrator
-from specialists import AGENTS, PageWork, Run, page_args, page_parts, run_batch
-from toolkits import element_id
+from specialists import AGENTS, USAGE, PageWork, Run, page_args, page_parts, run_batch
+from toolkits import element_id, same_page
+from workflow import Questions
+
+FLEET = CONFIG.fleet
 
 def worker_report(task, part_id, run):
     return {"task": task["task"], "part": part_id, "agent": task["agent"], "page": task["page"],
@@ -40,27 +48,60 @@ class Workspace(Orchestrator):
             self.work[page_id] = PageWork(lambda check: self.worker_args(check, url, site_pages))
         return self.work[page_id]
 
-    async def run_static_check(self, check, page_id):
-        found = STATIC_CHECKS[check]
+    async def static_result(self, name, page_id):
         work = self.page_work(page_id)
-        first = work.collected[found.check] is None
-        analyzer = work.analyzers[found.check]
-        collected = await work.collect(found.check)
-        lands_on = None
-        if found.check == "accessibility" and work.lands_on:
-            lands_on = self.lands_on[page_id] = work.lands_on
-            status = "lands on another page"
-        elif collected and (found.check == "links" or analyzer.axe is not None):
-            status = "checked"
-        else:
-            status = "failed"
-        return {"check": check, "page": page_id, "status": status, "lands_on": lands_on,
-                "collect_s": round(work.collect_s[found.check], 1) if first else 0.0}
+        if STATIC_CHECKS[name].check == "links":
+            if not await work.collect("links"):
+                return {"status": "failed", "error": "the link checker couldn't read the page"}
+            verdicts = Counter(link["check"]["verdict"] for link in work.analyzers["links"].links)
+            return {"status": "checked", "links": dict(verdicts)}
+        await work.collect("accessibility")  # says whether the page lands on another one, checked on its own
+        if work.lands_on:
+            self.lands_on[page_id] = work.lands_on
+            return {"status": "lands on another page", "lands_on": work.lands_on}
+        if not await work.collect_axe():
+            return {"status": "failed", "error": "axe-core couldn't check the page"}
+        axe = work.analyzers["accessibility"].axe
+        return {"status": "checked",
+                "violations": {rule["id"]: rule["impact"] for rule in axe["violations"]},
+                "needs_review": sum(len(rule["nodes"]) for rule in axe["incomplete"])}
+
+    def static_findings(self, name, page_id):
+        static, work = STATIC_CHECKS[name], self.page_work(page_id)
+        findings, _, _ = work.analyzers[static.check].workflow_report(Questions(None, None))
+        return [finding for finding in findings
+                if finding.source == static.source and getattr(finding, "verdict", None) is None]
+
+    async def run_static_tool(self, entry):
+        name, page_id = entry["check"], entry["page"]
+        static, work, page_url = STATIC_CHECKS[name], self.page_work(page_id), self.pages[page_id]["url"]
+        timing = {}
+
+        async def call(url: str):
+            if not same_page(url, page_url):
+                raise ModelRetry(f"you were asked to check {page_url}: call {static.tool} with that URL")
+            start = time.perf_counter()
+            result = await self.static_result(name, page_id)
+            timing["collect_s"] = time.perf_counter() - start
+            print(f"=====Result of {static.tool}=====\n{json.dumps(result, ensure_ascii=False)}")
+            return result
+
+        call.__doc__ = (f"Runs the {name}, which {static.description} Its results go straight into the report.\n\n"
+                        "Args:\n    url: The URL of the page you were asked to check.")
+        prompt = read_prompt(FLEET.folder / "static-check.md", agent=static.agent, tool=static.tool)
+        result, usage = await run_agent_async(work.analyzers["links"].args, prompt, f"Check the page {page_url}.", [],
+                                              call, lambda result: [], None, output_name=static.tool,
+                                              request_limit=FLEET.static_check_requests, raise_unavailable=True)
+        result = result or {"status": "not called", "error": f"{static.agent} didn't call {static.tool}"}
+        return {"check": name, "page": page_id, "agent": static.agent, "status": result["status"],
+                "lands_on": result.get("lands_on"), "error": result.get("error"),
+                "collect_s": round(timing.get("collect_s", 0.0), 1), "model_s": round(usage["model_s"], 1),
+                **{key: usage[key] for key in USAGE}}
 
     async def recollect(self, state):
         for record in state.get("static_runs", []):
             if record["status"] == "checked":
-                await self.page_work(record["page"]).collect(STATIC_CHECKS[record["check"]].check)
+                await self.static_result(record["check"], record["page"])
 
     async def toolkit(self, agent, page_id, skill_names):
         work = self.page_work(page_id)

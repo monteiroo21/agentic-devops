@@ -1,91 +1,207 @@
 from pydantic import BaseModel, Field
+from pydantic_ai import Tool
 from agent import run_agent_async
-from catalogue import STATIC_CHECKS, UNITS, names_to_units
 from common import CONFIG, read_prompt
 from specialists import AGENTS
+from tools.links import fetch_page_text
 
 FLEET = CONFIG.fleet
 
-class PlannedAgent(BaseModel):
-    agent: str = Field(description="The agent's name, exactly as listed, like link-agent.")
-    skills: list[str] = Field([], description="The skills to load, as listed for the agent. Leave it empty to load "
-                                              "all of them.")
+class Area(BaseModel):
+    name: str = Field(description="A short name for this part of the site, like Guided tours.")
+    about: str = Field(description="What visitors come to this part of the site for, in one sentence.")
+    pages: list[str] = Field(description="The ids of the pages to check in it, like p3: the few that best show what "
+                                         "its pages are like.")
+    sub_agents: list[str] = Field(description="The agents that check its pages, by name, like page-agent.")
 
-class NotPlanned(BaseModel):
-    name: str = Field(description="The static check, agent or skill you won't run, exactly as listed.")
-    reason: str = Field(description="Why you won't run it.")
+class AreaUse(BaseModel):
+    area: str = Field(description="The area's name, as in areas.")
+    critical: bool = Field(description="Whether the persona can't do what they came for if this area fails them, "
+                                       "including when they can't get past it to reach the rest.")
+    why: str = Field(description="Why it is or isn't critical for this persona, in one sentence.")
 
-class ExecutionPlan(BaseModel):
-    static_checks: list[str] = Field(description="The static checks to run, by name.")
-    agents: list[PlannedAgent] = Field(description="The agents to send, each with the skills to load.")
-    left_out: list[NotPlanned] = Field(
-        [], description="Every static check, agent or skill you won't run, with why. Empty if you run all of them.")
+class PersonaAreas(BaseModel):
+    persona: str = Field(description="The persona, word for word as the site file or added_personas gives it.")
+    areas: list[AreaUse] = Field(description="Every area this persona uses: the ones they need, the ones they "
+                                             "would read along the way, and the ones they pass through.")
 
-def planned_units(plan):
-    units = [name for name in plan.static_checks if name in STATIC_CHECKS]
-    for entry in plan.agents:
-        if entry.agent in AGENTS:
-            units += [skill for skill in entry.skills or AGENTS[entry.agent].skills if skill in UNITS]
-    return set(units)
+class AddedPersona(BaseModel):
+    persona: str = Field(description="Who they are and what they come to the site for, in one sentence.")
+    why: str = Field(description="The area none of the site file's personas use, which made you add them.")
 
-def left_out_units(plan):
-    return {unit for entry in plan.left_out for unit in names_to_units(entry.name)}
+class LeftOutArea(BaseModel):
+    area: str = Field(description="One part of the site that won't be checked.")
+    why: str = Field(description="Why no persona uses it.")
 
-def plan_problems(plan):
-    problems = [f"{name!r} isn't a static check; they are {', '.join(STATIC_CHECKS)}"
-                for name in plan.static_checks if name not in STATIC_CHECKS]
-    for entry in plan.agents:
-        agent = AGENTS.get(entry.agent)
-        if agent is None:
-            problems.append(f"{entry.agent!r} isn't an agent; they are {', '.join(AGENTS)}")
-            continue
-        unknown = [skill for skill in entry.skills if skill not in agent.skills]
+class SitePlan(BaseModel):
+    areas: list[Area] = Field(description="The parts of the site to check.")
+    matrix: list[PersonaAreas] = Field(description="Every persona, the site file's and the ones you added, with the "
+                                                   "areas they use.")
+    added_personas: list[AddedPersona] = Field(
+        [], description="The personas you added. Empty if the site file's personas use every area that matters.")
+    left_out: list[LeftOutArea] = Field(
+        [], description="The parts of the site no persona uses, one entry each, with why. Empty if there are "
+                        "none.")
+
+def skills_for(agent_name, checks):
+    # the agent's skills that check what the site file asks for
+    return [name for name, skill in AGENTS[agent_name].skills.items() if skill.category in checks]
+
+def repeated(values):
+    return sorted({value for value in values if values.count(value) > 1})
+
+def plan_problems(plan, site, page_ids):
+    problems = []
+    names = [area.name for area in plan.areas]
+    if not plan.areas:
+        problems.append("there are no areas: list the parts of the site to check")
+    if repeated(names):
+        problems.append(f"more than one area is named {', '.join(repeated(names))}: give each its own name")
+    for area in plan.areas:
+        unknown = [page_id for page_id in area.pages if page_id not in page_ids]
         if unknown:
-            problems.append(f"{agent.name} has no skill {', '.join(unknown)}; its skills are "
-                            f"{', '.join(agent.skills)}")
-    problems += [f"left_out names {entry.name!r}, which isn't a static check, agent or skill"
-                 for entry in plan.left_out if not names_to_units(entry.name)]
-    accounted = planned_units(plan) | left_out_units(plan)
-    unaccounted = [unit for unit in UNITS if unit not in accounted]
-    if unaccounted:
-        problems.append(f"these are neither run nor in left_out: {', '.join(unaccounted)}")
+            problems.append(f"{area.name}: {', '.join(unknown)} isn't one of the pages listed to check")
+        if not area.pages:
+            problems.append(f"{area.name} has no pages: pick the ones to check")
+        elif len(set(area.pages)) > site.pages_per_area:
+            problems.append(f"{area.name} has {len(set(area.pages))} pages, more than the {site.pages_per_area} an "
+                            "area may have: keep the ones that best show what its pages are like")
+        if not area.sub_agents:
+            problems.append(f"{area.name} has no agents: choose the ones that check it")
+        for name in area.sub_agents:
+            if name not in AGENTS:
+                problems.append(f"{area.name}: {name!r} isn't an agent; they are {', '.join(AGENTS)}")
+            elif not skills_for(name, site.checks):
+                problems.append(f"{area.name}: {name} checks nothing the site file asks for "
+                                f"({', '.join(site.checks)})")
+    added = [entry.persona for entry in plan.added_personas]
+    personas = site.personas + added
+    rows = [entry.persona for entry in plan.matrix]
+    problems += [f"added_personas repeats {persona!r}, which the site file already has"
+                 for persona in added if persona in site.personas]
+    if repeated(rows):
+        problems.append(f"the matrix has more than one row for {', '.join(repeated(rows))}: give each persona one")
+    missing = [persona for persona in personas if persona not in rows]
+    if missing:
+        problems.append("the matrix has no row for " + "; ".join(missing)
+                        + ": name each persona word for word as the site file or added_personas gives it")
+    problems += [f"the matrix has a row for {persona!r}, which is neither in the site file nor in added_personas"
+                 for persona in rows if persona not in personas]
+    for entry in plan.matrix:
+        used = [use.area for use in entry.areas]
+        unknown = [area for area in used if area not in names]
+        if unknown:
+            problems.append(f"{entry.persona}: {', '.join(unknown)} isn't one of the areas")
+        if repeated(used):
+            problems.append(f"{entry.persona} uses {', '.join(repeated(used))} more than once")
+    used = {use.area for entry in plan.matrix for use in entry.areas}
+    unused = [name for name in names if name not in used]
+    if unused:
+        problems.append(f"no persona uses {', '.join(unused)}: give each to the personas who use it, or move it to "
+                        "left_out")
+    both = [entry.area for entry in plan.left_out if entry.area in names]
+    if both:
+        problems.append(f"{', '.join(both)} is both in areas and in left_out")
     return problems
 
 def reject(problems):
     return ("Plan not accepted:\n" + "\n".join(f"- {problem}" for problem in problems)
             + "\nFix them, then call submit_plan again.")
 
-def settled(plan):
-    skills = {}  # by agent: its skills, or None for all of them
-    for entry in plan.agents:
-        if entry.agent not in AGENTS:
+def settled(plan, site, page_ids):
+    areas = []
+    for area in plan.areas:
+        if any(kept.name == area.name for kept in areas):
             continue
-        named = [skill for skill in entry.skills if skill in AGENTS[entry.agent].skills]
-        if not entry.skills or skills.get(entry.agent, []) is None:
-            skills[entry.agent] = None
-        elif named:
-            skills[entry.agent] = list(dict.fromkeys(skills.get(entry.agent, []) + named))
-    agents = [PlannedAgent(agent=agent, skills=named or []) for agent, named in skills.items()]
-    plan = plan.model_copy(update={"static_checks": list(dict.fromkeys(name for name in plan.static_checks
-                                                                       if name in STATIC_CHECKS)),
-                                   "agents": agents,
-                                   "left_out": [entry for entry in plan.left_out if names_to_units(entry.name)]})
-    accounted = planned_units(plan) | left_out_units(plan)
-    plan.left_out += [NotPlanned(name=unit, reason="the coordinator's plan didn't mention it")
-                      for unit in UNITS if unit not in accounted]
-    return plan
+        pages = [page_id for page_id in dict.fromkeys(area.pages) if page_id in page_ids][:site.pages_per_area]
+        agents = [name for name in dict.fromkeys(area.sub_agents) if name in AGENTS and skills_for(name, site.checks)]
+        if pages and agents:
+            areas.append(area.model_copy(update={"pages": pages, "sub_agents": agents}))
+    names = {area.name for area in areas}
+    matrix = []
+    for entry in plan.matrix:
+        uses = {}
+        for use in entry.areas:
+            if use.area in names and use.area not in uses:
+                uses[use.area] = use
+        matrix.append(entry.model_copy(update={"areas": list(uses.values())}))
+    return plan.model_copy(update={"areas": areas, "matrix": matrix})
 
 def coordinator_prompt():
-    static_checks = "\n".join(f"- {name} ({static.check}): {static.description}"
-                              for name, static in STATIC_CHECKS.items())
     roster = "\n".join(f"- {agent.name}: {agent.description} Its skills:\n"
                        + "\n".join(f"  - {skill.name} ({skill.category}): {skill.description}"
                                    for skill in agent.skills.values())
                        for agent in AGENTS.values())
-    return read_prompt(FLEET.folder / "coordinator.md", static_checks=static_checks, roster=roster)
+    return read_prompt(FLEET.folder / "coordinator.md", roster=roster, open_per_call=FLEET.open_pages_per_call)
 
-async def plan_checks(request, lead):
-    # the request is all the cloud model is sent: it plans from the catalogue, without seeing the site
-    plan, usage = await run_agent_async(lead, coordinator_prompt(), request, [], ExecutionPlan, plan_problems, reject,
+def site_prompt(site, pages, page_ids):
+    levels = site.accessibility
+    checks = [f"accessibility (required: {levels.required}"
+              + (f"; preferred: {levels.preferred}" if levels.preferred else "") + ")"
+              if check == "accessibility" else check for check in site.checks]
+    lines = [f"The site: {site.site.url}", " ".join(site.site.description.split())]
+    if site.site.languages:
+        lines.append(f"Its languages: {', '.join(site.site.languages)}")
+    lines += ["", f"What to check: {', '.join(checks)}", f"At most {site.pages_per_area} pages per area.", "",
+              "The personas:", *[f"- {persona}" for persona in site.personas], "",
+              "The pages you can check, by id: URL, title, main heading, clicks from the start page, and the text of "
+              "the first link the crawl followed to it:"]
+    for page_id in page_ids:
+        page = pages[page_id]
+        details = [page["url"], f'"{page["title"]}"' if page["title"] else "no title"]
+        if page.get("heading"):
+            details.append(f'heading "{page["heading"]}"')
+        details.append(f"depth {page['depth']}")
+        if page.get("link_text"):
+            details.append(f'linked as "{page["link_text"]}"')
+        lines.append(f"- {page_id}: " + " · ".join(details))
+    return "\n".join(lines)
+
+def open_pages_tool(pages, page_ids):
+    def open_pages(ids: list[str]):
+        """Reads pages of the site, to see what they are about when their title and link text don't say. Returns
+        each page's title, its first heading and the first words of its main text.
+
+        Args:
+            ids: The pages' ids, like p3.
+        """
+        if len(ids) > FLEET.open_pages_per_call:
+            return {"error": f"open at most {FLEET.open_pages_per_call} pages per call"}
+        opened = []
+        for page_id in dict.fromkeys(ids):
+            if page_id not in page_ids:
+                opened.append({"id": page_id, "error": "not one of the pages listed to check"})
+                continue
+            read = fetch_page_text(pages[page_id]["url"])
+            words = (read["text"] or "").split()[:FLEET.open_page_words]
+            opened.append({key: value for key, value in {
+                "id": page_id, "title": read["title"], "heading": read["heading"], "words": " ".join(words) or None,
+                "error": read["error"]}.items() if value is not None})
+        return opened
+    return Tool(open_pages)
+
+def plan_summary(plan, pages):
+    lines = ["Areas:"]
+    for area in plan.areas:
+        lines += [f"- {area.name}: {area.about}", f"    agents: {', '.join(area.sub_agents)}",
+                  *[f"    {page_id} {pages[page_id]['url']}" for page_id in area.pages]]
+    lines.append("Matrix:")
+    for entry in plan.matrix:
+        lines.append(f"- {entry.persona}")
+        lines += [f"    {'CRITICAL ' if use.critical else ''}{use.area}: {use.why}" for use in entry.areas]
+    if plan.added_personas:
+        lines += ["Added personas:", *[f"- {entry.persona}: {entry.why}" for entry in plan.added_personas]]
+    if plan.left_out:
+        lines += ["Left out:", *[f"- {entry.area}: {entry.why}" for entry in plan.left_out]]
+    return "\n".join(lines)
+
+async def plan_site(site, workspace, lead):
+    pages, page_ids = workspace.pages, workspace.to_analyze()
+    plan, usage = await run_agent_async(lead, coordinator_prompt(), site_prompt(site, pages, page_ids),
+                                        [open_pages_tool(pages, page_ids)], SitePlan,
+                                        lambda plan: plan_problems(plan, site, page_ids), reject,
                                         request_limit=FLEET.max_requests, output_name="submit_plan")
-    return (settled(plan) if plan is not None else None), usage
+    if plan is None:
+        return None, usage
+    plan = settled(plan, site, page_ids)
+    return (plan if plan.areas else None), usage

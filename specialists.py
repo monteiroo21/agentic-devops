@@ -300,7 +300,7 @@ def agent_model(parser, backend, model, no_think, max_output_tokens):
 def page_args(check, url, backend, model, no_think, max_output_tokens, site_pages=()):
     return Namespace(url=url, analyzer=CHECKS[check].name, backend=backend, model=model, no_think=no_think,
                      max_output_tokens=max_output_tokens, timeout_s=FLEET.timeout_s, output=None,
-                     checked_elsewhere=set(site_pages), read_linked_pages=False)
+                     checked_elsewhere=set(site_pages), read_linked_pages=False, collect_axe=False)
 
 class PageWork:
     def __init__(self, args_for, memory=None):
@@ -316,6 +316,14 @@ class PageWork:
             self.collected[check] = await asyncio.to_thread(self.analyzers[check].collect)
             self.collect_s[check] = time.perf_counter() - start
         return self.collected[check]
+
+    async def collect_axe(self):
+        analyzer = self.analyzers["accessibility"]
+        if analyzer.axe is None:
+            start = time.perf_counter()
+            await asyncio.to_thread(analyzer.collect_axe)
+            self.collect_s["axe"] += time.perf_counter() - start
+        return analyzer.axe is not None
 
     @property
     def lands_on(self):

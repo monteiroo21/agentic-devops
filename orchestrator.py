@@ -99,6 +99,9 @@ class SiteFinding(BaseModel):
     note: str | None = None
     likely_intentional: bool | None = None
     suggested_fix: str | None = None
+    areas: list[str] = []  # fleet: the areas of the pages it is on
+    in_critical_area: bool | None = None  # fleet: whether one of them is critical for a persona
+    fails_run: bool = False  # fleet: whether it matches one of the site file's fail_when rules
 
 class SiteReport(AgentReport):
     mode: str = "orchestrator"
@@ -197,7 +200,7 @@ class Orchestrator:
 
     def to_analyze(self):
         return [page_id for page_id, page in self.pages.items()
-                if page["status"] == 200 and page["content_type"] == "text/html"]
+                if page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]]
 
     def done(self, check, page_id):
         return (page_id in self.reports[check] or page_id in self.errors[check]

@@ -99,6 +99,9 @@ class FleetConfig(Section):
     skills: Path  # <agent>/<skill>/SKILL.md, each agent's skills
     agents: list[str]  # the agents the coordinator can plan, by file name, in the order its prompt lists them
     max_requests: int  # the coordinator's model calls for its plan
+    open_pages_per_call: int  # the most pages the orchestrator's open_pages reads at once
+    open_page_words: int  # how many words of each page's text open_pages returns
+    static_check_requests: int  # the model calls an agent gets to call its static check's tool
     parallel_tasks: int  # agent tasks run at once; above 1, what pages share is judged on each of them
     checkpoints: Path  # the SQLite file the executor saves its checkpoints in
     model_attempts: int  # tries of a part whose model's server can't be reached, before the run stops

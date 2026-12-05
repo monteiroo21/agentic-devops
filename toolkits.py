@@ -3,7 +3,7 @@ from urllib.parse import unquote, urldefrag, urlsplit
 from pydantic_ai import Tool
 from analyzers.links import leads_to_page
 from common import CONFIG, docstring_with, with_ids, without
-from tools.links import check_url
+from tools.links import check_url, fetch_page_text
 from tools.page_content import item_for_model
 
 FLEET = CONFIG.fleet
@@ -308,11 +308,16 @@ class LinkTools(Toolkit):
             if item_id not in self.read:
                 self.read.add(item_id)
                 self.run.read.append(item_id)
-            page = pages.setdefault(check["final_url"], {
-                "url": check["final_url"],
-                **filled({key: check[key] for key in ("status", "title", "heading", "words", "word_count")}),
-                "links": []})
-            page["links"].append({"id": item_id, "text": link["text"]})
+            if check["final_url"] not in pages:
+                read = fetch_page_text(check["final_url"])  # in Chromium, as the link checker's summary isn't
+                words = (read["text"] or "").split()[:CONFIG.links.summary_words]
+                pages[check["final_url"]] = {
+                    "url": check["final_url"],
+                    **filled({"status": check["status"], "title": read["title"], "heading": read["heading"],
+                              "words": " ".join(words) or None, "word_count": read["word_count"],
+                              "error": read["error"]}),
+                    "links": []}
+            pages[check["final_url"]]["links"].append({"id": item_id, "text": link["text"]})
         return filled({"pages": list(pages.values()) or None, "errors": errors or None})
 
     def refused(self, entry):

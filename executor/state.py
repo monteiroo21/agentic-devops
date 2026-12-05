@@ -16,15 +16,16 @@ class Part(Task):
 
 class State(TypedDict, total=False):
     run: dict  # the command line's settings, which a resumed run uses again
-    request: str  # what the user asked for, the only thing the coordinator is sent
-    plan: dict  # the coordinator's ExecutionPlan
+    site: dict  # the site file, as read at the start
+    plan: dict  # the orchestrator's SitePlan: areas, matrix, added personas, areas left out
     plan_usage: dict  # what the coordinator's model used
     error: str  # why the run stopped early, like when there is no plan
     crawl: dict  # when it started, whether a saved crawl was reused, and how long it took
     pages: dict[str, dict]  # by id, like p3: the crawl's entry for the page
-    static_tasks: list[dict]  # each static check on each page, in the order they run
+    static_tasks: list[dict]  # each static check on each page of the agent that calls it, in the order they run
     tasks: list[Task]  # each agent on each page, in the order they run
-    static_runs: list[dict]  # how each static task ended
+    static_runs: list[dict]  # how each static task ended, with what its agent's model used
+    stopped: str  # why the run stopped at the first fail, when the site file asks it to
     items: dict[str, dict]  # each distinct item, by what the agent is shown of it: every page it is on, and its owner
     parts: list[Part]  # each branch to run
     reports: Annotated[list[dict], operator.add]  # each part's WorkerReport, and each task's with no part to run
