@@ -32,7 +32,7 @@ async def decompose_plan(state: State, runtime: Runtime[Context]):
     plan, checks = state["plan"], state["site"]["checks"]
     pages, tasks, planned = [], [], set()
     for area in plan["areas"]:
-        for page_id in area["pages"]:
+        for page_id in area["check"]:
             if page_id not in pages:
                 pages.append(page_id)
             for agent in area["sub_agents"]:

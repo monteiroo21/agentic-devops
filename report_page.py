@@ -280,7 +280,7 @@ class ReportPage:
         listed = "".join(f'<li class="tile"><span class="label">{label}</span><span class="value">{value}</span>'
                          f'<span class="sub">{sub}</span></li>' for label, value, sub in tiles)
         to_analyze = [page for page in self.report["pages"]
-                      if page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]]
+                      if page["status"] == 200 and page["content_type"] == "text/html"]
         by_check = []
         for check, label in CHECKS.items():
             line = (f"{label}: {sum(finding['check'] == check for finding in self.problems)} problems on "
@@ -325,6 +325,8 @@ class ReportPage:
                 found = f'{area["problems"]}' + (f' ({", ".join(impacts)})' if impacts else "")
                 critical = ' <span class="tag">Critical</span>' if area["critical"] else ""
                 pages = ", ".join(self.link(url) for url in area["pages"])
+                if area.get("area_pages"):
+                    pages += f' <span class="note">({len(area["pages"])} of {area["area_pages"]})</span>'
                 rows.append(f'<tr><td>{escape(area["area"])}{critical}</td><td>{escape(area["why"])}</td>'
                             f'<td>{pages}</td><td>{found}</td><td>{area["fail_the_run"]}</td></tr>')
             parts.append(f'<h3>{escape(entry["persona"])}</h3>{added}<table><thead><tr><th scope="col">Area</th>'

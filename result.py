@@ -50,7 +50,7 @@ def judge_run(findings, state, pages, page_ids):
     if state.get("stopped"):
         why += "; the run stopped at the first one, as the site file asks, so the rest wasn't checked"
 
-    pages_of = {area["name"]: area["pages"] for area in plan["areas"]}
+    areas = {area["name"]: area for area in plan["areas"]}
     added = {entry["persona"]: entry["why"] for entry in plan.get("added_personas", [])}
     by_persona = []
     for entry in plan["matrix"]:
@@ -58,7 +58,8 @@ def judge_run(findings, state, pages, page_ids):
         for use in entry["areas"]:
             here = [finding for finding in problems if use["area"] in finding.areas]
             rows.append({"area": use["area"], "critical": use["critical"], "why": use["why"],
-                         "pages": [pages[page_id]["url"] for page_id in pages_of.get(use["area"], [])],
+                         "pages": [pages[page_id]["url"] for page_id in areas[use["area"]]["check"]],
+                         "area_pages": len(areas[use["area"]]["pages"]),
                          "problems": len(here),
                          "by_impact": dict(Counter(finding.impact or "unrated" for finding in here)),
                          "fail_the_run": sum(finding.fails_run for finding in here)})

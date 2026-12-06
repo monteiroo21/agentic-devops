@@ -16,7 +16,7 @@ personas:
   - A visitor who wants to rent a bike for a day
   - A customer who needs help with an order or a return
 
-pages_per_area: 1
+pages_per_area: 3
 
 result:
   fail_when:

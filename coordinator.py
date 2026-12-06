@@ -1,3 +1,4 @@
+from urllib.parse import urlsplit
 from pydantic import BaseModel, Field
 from pydantic_ai import Tool
 from agent import run_agent_async
@@ -10,7 +11,9 @@ FLEET = CONFIG.fleet
 class Area(BaseModel):
     name: str = Field(description="A short name for this part of the site, like Guided tours.")
     about: str = Field(description="What visitors come to this part of the site for, in one sentence.")
-    pages: list[str] = Field(description="The ids of the pages to check in it, like p3: the few that best show what "
+    pages: list[str] = Field(description="The ids of all its pages, like p3: every page of the site that serves "
+                                         "this purpose.")
+    check: list[str] = Field(description="The ids of the pages to check, among its pages: the few that best show what "
                                          "its pages are like.")
     sub_agents: list[str] = Field(description="The agents that check its pages, by name, like page-agent.")
 
@@ -31,6 +34,7 @@ class AddedPersona(BaseModel):
 
 class LeftOutArea(BaseModel):
     area: str = Field(description="One part of the site that won't be checked.")
+    pages: list[str] = Field(description="The ids of all its pages, like p3.")
     why: str = Field(description="Why no persona uses it.")
 
 class SitePlan(BaseModel):
@@ -57,15 +61,24 @@ def plan_problems(plan, site, page_ids):
         problems.append("there are no areas: list the parts of the site to check")
     if repeated(names):
         problems.append(f"more than one area is named {', '.join(repeated(names))}: give each its own name")
-    for area in plan.areas:
-        unknown = [page_id for page_id in area.pages if page_id not in page_ids]
+    for name, pages in [*[(area.name, area.pages) for area in plan.areas],
+                        *[(entry.area, entry.pages) for entry in plan.left_out]]:
+        unknown = [page_id for page_id in pages if page_id not in page_ids]
         if unknown:
-            problems.append(f"{area.name}: {', '.join(unknown)} isn't one of the pages listed to check")
-        if not area.pages:
-            problems.append(f"{area.name} has no pages: pick the ones to check")
-        elif len(set(area.pages)) > site.pages_per_area:
-            problems.append(f"{area.name} has {len(set(area.pages))} pages, more than the {site.pages_per_area} an "
-                            "area may have: keep the ones that best show what its pages are like")
+            problems.append(f"{name}: {', '.join(unknown)} isn't one of the pages listed")
+        if not pages:
+            problems.append(f"{name} has no pages: list the ones that belong to it")
+    for area in plan.areas:
+        outside = [page_id for page_id in area.check if page_id not in area.pages]
+        if outside:
+            problems.append(f"{area.name}: {', '.join(outside)} isn't one of its pages: pick the pages to check among "
+                            "them")
+        if not area.check:
+            problems.append(f"{area.name} has no pages to check: pick them among its pages")
+        elif len(set(area.check)) > site.pages_per_area:
+            problems.append(f"{area.name} has {len(set(area.check))} pages to check, more than the "
+                            f"{site.pages_per_area} an area may have: keep the ones that best show what its pages are "
+                            "like")
         if not area.sub_agents:
             problems.append(f"{area.name} has no agents: choose the ones that check it")
         for name in area.sub_agents:
@@ -97,11 +110,19 @@ def plan_problems(plan, site, page_ids):
     used = {use.area for entry in plan.matrix for use in entry.areas}
     unused = [name for name in names if name not in used]
     if unused:
-        problems.append(f"no persona uses {', '.join(unused)}: give each to the personas who use it, or move it to "
-                        "left_out")
+        problems.append(f"no persona uses {', '.join(unused)}: give each to the personas who would use it, even along "
+                        "the way, like signing in to see an order; if none would, move it to left_out; add a persona "
+                        "only for a part of the site that people come to on its own (step 6)")
     both = [entry.area for entry in plan.left_out if entry.area in names]
     if both:
         problems.append(f"{', '.join(both)} is both in areas and in left_out")
+    placed = [page_id for area in [*plan.areas, *plan.left_out] for page_id in dict.fromkeys(area.pages)]
+    if repeated(placed):
+        problems.append(f"{', '.join(repeated(placed))} is in more than one area or left_out entry: give each page "
+                        "one place")
+    missing = [page_id for page_id in page_ids if page_id not in placed]
+    if missing:
+        problems.append(f"{', '.join(missing)} is in no area and not in left_out: put each page where it belongs")
     return problems
 
 def reject(problems):
@@ -109,14 +130,21 @@ def reject(problems):
             + "\nFix them, then call submit_plan again.")
 
 def settled(plan, site, page_ids):
-    areas = []
+    areas, placed = [], set()
     for area in plan.areas:
         if any(kept.name == area.name for kept in areas):
             continue
-        pages = [page_id for page_id in dict.fromkeys(area.pages) if page_id in page_ids][:site.pages_per_area]
+        pages = [page_id for page_id in dict.fromkeys(area.pages) if page_id in page_ids and page_id not in placed]
+        check = [page_id for page_id in dict.fromkeys(area.check) if page_id in pages][:site.pages_per_area]
         agents = [name for name in dict.fromkeys(area.sub_agents) if name in AGENTS and skills_for(name, site.checks)]
-        if pages and agents:
-            areas.append(area.model_copy(update={"pages": pages, "sub_agents": agents}))
+        if check and agents:
+            areas.append(area.model_copy(update={"pages": pages, "check": check, "sub_agents": agents}))
+            placed.update(pages)
+    left_out = []
+    for entry in plan.left_out:
+        pages = [page_id for page_id in dict.fromkeys(entry.pages) if page_id in page_ids and page_id not in placed]
+        left_out.append(entry.model_copy(update={"pages": pages}))
+        placed.update(pages)
     names = {area.name for area in areas}
     matrix = []
     for entry in plan.matrix:
@@ -125,7 +153,7 @@ def settled(plan, site, page_ids):
             if use.area in names and use.area not in uses:
                 uses[use.area] = use
         matrix.append(entry.model_copy(update={"areas": list(uses.values())}))
-    return plan.model_copy(update={"areas": areas, "matrix": matrix})
+    return plan.model_copy(update={"areas": areas, "matrix": matrix, "left_out": left_out})
 
 def coordinator_prompt():
     roster = "\n".join(f"- {agent.name}: {agent.description} Its skills:\n"
@@ -142,7 +170,7 @@ def site_prompt(site, pages, page_ids):
     lines = [f"The site: {site.site.url}", " ".join(site.site.description.split())]
     if site.site.languages:
         lines.append(f"Its languages: {', '.join(site.site.languages)}")
-    lines += ["", f"What to check: {', '.join(checks)}", f"At most {site.pages_per_area} pages per area.", "",
+    lines += ["", f"What to check: {', '.join(checks)}", f"At most {site.pages_per_area} pages to check per area.", "",
               "The personas:", *[f"- {persona}" for persona in site.personas], "",
               "The pages you can check, by id: URL, title, main heading, clicks from the start page, and the text of "
               "the first link the crawl followed to it:"]
@@ -180,11 +208,19 @@ def open_pages_tool(pages, page_ids):
         return opened
     return Tool(open_pages)
 
+def page_paths(page_ids, pages):
+    paths = []
+    for page_id in page_ids:
+        parts = urlsplit(pages[page_id]["url"])
+        paths.append(parts.path + (f"?{parts.query}" if parts.query else ""))
+    return ", ".join(paths)
+
 def plan_summary(plan, pages):
     lines = ["Areas:"]
     for area in plan.areas:
         lines += [f"- {area.name}: {area.about}", f"    agents: {', '.join(area.sub_agents)}",
-                  *[f"    {page_id} {pages[page_id]['url']}" for page_id in area.pages]]
+                  f"    check: {page_paths(area.check, pages)}",
+                  f"    all {len(area.pages)} pages: {page_paths(area.pages, pages)}"]
     lines.append("Matrix:")
     for entry in plan.matrix:
         lines.append(f"- {entry.persona}")
@@ -192,7 +228,8 @@ def plan_summary(plan, pages):
     if plan.added_personas:
         lines += ["Added personas:", *[f"- {entry.persona}: {entry.why}" for entry in plan.added_personas]]
     if plan.left_out:
-        lines += ["Left out:", *[f"- {entry.area}: {entry.why}" for entry in plan.left_out]]
+        lines += ["Left out:", *[f"- {entry.area}: {entry.why}\n    {len(entry.pages)} pages: "
+                                 f"{page_paths(entry.pages, pages)}" for entry in plan.left_out]]
     return "\n".join(lines)
 
 async def plan_site(site, workspace, lead):

@@ -15,6 +15,7 @@ RAN = ("checked", "nothing to check", "nothing new", "lands on another page")  #
 class LeftOut(BaseModel):
     name: str  # an area of the site
     reason: str
+    pages: list[str] = []
 
 class FleetReport(SiteReport):
     mode: str = "fleet"
@@ -72,12 +73,23 @@ class ReportBuilder:
         self.runs = [report["run"] for report in reports]
         self.workspace.memory = memory_of(state, reports)
         plan = state.get("plan")
-        self.left_out = [LeftOut(name=entry["area"], reason=entry["why"]) for entry in plan["left_out"]] if plan else []
-        self.picked = {page_id for area in plan["areas"] for page_id in area["pages"]} if plan else set()
+        pages = self.workspace.pages
+        self.left_out = [LeftOut(name=entry["area"], reason=entry["why"],
+                                 pages=[pages[page_id]["url"] for page_id in entry["pages"]])
+                         for entry in plan["left_out"]] if plan else []
+        self.unpicked = {}  # by page id: why it wasn't checked
+        for area in plan["areas"] if plan else []:
+            for page_id in area["pages"]:
+                if page_id not in area["check"]:
+                    self.unpicked[page_id] = f"in {area['name']}, not picked to check"
+        for entry in plan["left_out"] if plan else []:
+            for page_id in entry["pages"]:
+                self.unpicked[page_id] = f"left out with {entry['area']}: {entry['why']}"
+        self.picked = {page_id for area in plan["areas"] for page_id in area["check"]} if plan else set()
 
     def left_out_pairs(self):
-        return {(unit, page_id): "the orchestrator didn't pick this page" for unit in UNITS
-                for page_id in self.workspace.to_analyze() if page_id not in self.picked}
+        return {(unit, page_id): self.unpicked.get(page_id, "the orchestrator put this page in no area")
+                for unit in UNITS for page_id in self.workspace.to_analyze() if page_id not in self.picked}
 
     def page_result(self, page_id, page, left_out):
         # per check, whether all, some or none of its static checks and skills ran on the page, and why not
