@@ -368,7 +368,8 @@ class LinkPurposeTools(Toolkit):
     def items(self):
         self.links = page_links(self.work)
         self.ask("link-purpose", [
-            (item_id, {**item_for_model(without(link["shown"], "selector", "href"), "text"), "url": link["url"]},
+            (item_id, {**item_for_model(without(link["shown"], "selector", "href", "layout"), "text"),
+                       "url": link["url"]},
              {"selector": link["shown"]["selector"], "url": link["url"]})
             for item_id, link in self.links.items()
             if link["shown"] is not None

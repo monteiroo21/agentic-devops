@@ -64,6 +64,7 @@ orchestrator:
 fleet:
   folder: agents  # coordinator.md, the coordinator's prompt, and <agent>.md, each agent's definition
   skills: skills  # <agent>/<skill>/SKILL.md, with references/examples.md: each agent's skills
+  prompts: prompts/fleet  # the prompts of the agents' short steps: static-check.md, link-impact.md
   agents: [link, link-purpose, page, image]
   max_requests: 150
   open_pages_per_call: 5

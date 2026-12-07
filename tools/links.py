@@ -150,12 +150,14 @@ def extract_links(url):
             continue  # skips mailto:, tel:, javascript:, data:, duplicates and links to this same page
         seen.add(link_url)
         text = " ".join(element.text_content().split()) if element.tag == "a" and attribute == "href" else ""
+        kept = {"link": ("rel", "media"), "img": ("alt",)}.get(element.tag, ())
         links.append({
             "url": link_url,
             "text": text or None,
             "tag": element.tag,
             "attribute": attribute,  # None for links inside CSS in a <style> block
             "internal": urlparse(link_url).netloc == page_host,
+            **{name: element.get(name) for name in kept if element.get(name) is not None},
         })
     return {"url": url, "final_url": page_url, "error": None, "links": links}
 

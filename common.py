@@ -97,6 +97,7 @@ class OrchestratorConfig(Section):
 class FleetConfig(Section):
     folder: Path  # coordinator.md, the coordinator's prompt, and <agent>.md, each agent's definition
     skills: Path  # <agent>/<skill>/SKILL.md, each agent's skills
+    prompts: Path  # the prompts of the agents' short steps, like calling a static check's tool
     agents: list[str]  # the agents the coordinator can plan, by file name, in the order its prompt lists them
     max_requests: int  # the coordinator's model calls for its plan
     open_pages_per_call: int  # the most pages the orchestrator's open_pages reads at once
@@ -149,6 +150,7 @@ def load_config(path=CONFIG_PATH):
     config.orchestrator.prompts = path.parent / config.orchestrator.prompts
     config.fleet.folder = path.parent / config.fleet.folder
     config.fleet.skills = path.parent / config.fleet.skills
+    config.fleet.prompts = path.parent / config.fleet.prompts
     config.crawl.folder = path.parent / config.crawl.folder
     return config
 

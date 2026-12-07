@@ -219,6 +219,7 @@ class AgentFile:
     prompt: str  # its system prompt, with {skills} where the skills of a task go, {answers_example} an example of
     # answers with them, and {fail_example} what a fail looks like
     toolkit: type  # what gives it its tools
+    static_skills: dict = field(default_factory=dict)  # by name: the SkillFiles it uses right after its static check
 
     def system_prompt(self, skills, answers_example):
         return (self.prompt.replace("{skills}", "\n\n".join(skill.section() for skill in skills))
@@ -245,6 +246,13 @@ def load_agent(path, skills_folder):
         if others:
             problems.append(f"the {skill} skill has files besides its examples, {', '.join(others)}, which its "
                             "agent's prompt doesn't hold")
+    static_skills = {}
+    for skill in front.get("static_skills") or []:
+        skill_path = skills_folder / path.stem / skill / "SKILL.md"
+        if not skill_path.exists():
+            problems.append(f"it has no skill file {skill_path.relative_to(skills_folder.parent)}")
+            continue
+        static_skills[skill] = load_skill(skill_path)
     toolkit = TOOLKITS.get(name)
     if toolkit is None:
         problems.append(f"no toolkit gives the tools of an agent named {name!r}; the toolkits are for "
@@ -266,7 +274,7 @@ def load_agent(path, skills_folder):
     if problems:
         raise ValueError(f"{path}: " + "; ".join(problems))
     return AgentFile(path.stem, name, " ".join(front["description"].split()), skills, tools, front["max_steps"],
-                     prompt, toolkit)
+                     prompt, toolkit, static_skills)
 
 def load_agents(folder, skills_folder, keys):
     # the agents the config lists, in its order, which is the order the orchestrator sees them in, by name
@@ -401,7 +409,7 @@ CUT_OFF_MESSAGE = ("Your last reply was cut off at the output limit before it wa
 
 def task_prompt(run, toolkit):
     part = " Its items are split into parts: the tools show only this part's." if run.batch else ""
-    return f"Task {run.task}: check the page {run.url}.{part}{toolkit.task_text()}"
+    return f"Task {run.task}: check this page: {run.url}\n{part.strip()}{toolkit.task_text()}".strip()
 
 def not_asked_why(work, pair):
     # worded the same for every answer it applies to, so that record_findings says each why once, with its answers

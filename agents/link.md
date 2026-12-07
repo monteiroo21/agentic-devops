@@ -4,6 +4,7 @@ description: >-
   judges where the links on a page lead: whether following each one gives what its text promises, and not an error
   page, a page that says it is gone, the homepage, a list or a sign-in page instead, or another page.
 skills: [destination]
+static_skills: [impact]  # used right after its static check, to rate the link checker's problems; not in tasks
 tools: [list_links, get_destination_summary]
 max_steps: 15
 ---

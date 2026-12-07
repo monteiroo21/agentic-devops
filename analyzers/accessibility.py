@@ -11,8 +11,8 @@ from common import (CONFIG, VERDICT_SEVERITY, AgentReport, Note, WorkflowReport,
                     read_prompt, skill_body, split_backed, with_ids, without)
 from tools.axe import axe_for_model, axe_on, axe_selector, check_messages, run_axe, wcag_number, wcag_tags
 from tools.browser import ActionLog, GuardedSession, settle
-from tools.page_content import (FLEET_IMAGE_FIELDS, FLEET_LINK_FIELDS, content_for_model, content_on, get_page_content,
-                                item_for_model)
+from tools.page_content import (FLEET_IMAGE_FIELDS, FLEET_LINK_FIELDS, RATING_LINK_FIELDS, content_for_model,
+                                content_on, get_page_content, item_for_model)
 
 ACCESSIBILITY = CONFIG.accessibility
 BROWSER = CONFIG.browser
@@ -288,7 +288,8 @@ def link_purpose_questions(content):
     # no destinations here: whether a link leads where it says is the link checker's job
     return [
         ("link-purpose", "Each id is a link.", [
-            (element_id, item_for_model(without(link, "selector", "href", *FLEET_LINK_FIELDS), "text"),
+            (element_id, item_for_model(without(link, "selector", "href", *FLEET_LINK_FIELDS, *RATING_LINK_FIELDS),
+                                        "text"),
              {"selector": link["selector"]})
             for element_id, link in with_ids(content["links"], "link")], {}),
         ("link-purpose", "Each id is a group of links with the same text that lead to different places.", [

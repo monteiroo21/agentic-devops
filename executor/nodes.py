@@ -52,7 +52,7 @@ async def run_static_tools(state: State, runtime: Runtime[Context]) -> Command[L
     for entry in state["static_tasks"]:
         static, url = STATIC_CHECKS[entry["check"]], workspace.pages[entry["page"]]["url"]
         print(f"\n====={static.agent} calls {static.tool} on {url}=====")
-        run = await workspace.run_static_tool(entry)
+        run = await workspace.run_static_tool(entry, site, plan)
         runs.append(run)
         if not site["result"]["stop_at_first_fail"] or run["status"] != "checked":
             continue

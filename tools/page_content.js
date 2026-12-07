@@ -66,7 +66,8 @@
                         aria_label: el.getAttribute("aria-label"), title: el.getAttribute("title"),
                         context: context(el), heading: headingFor(el),
                         // for the fleet's link-purpose agent only: a link with no text is named by its image's alt
-                        image_alt: text ? null : el.querySelector("img")?.getAttribute("alt") ?? null});
+                        image_alt: text ? null : el.querySelector("img")?.getAttribute("alt") ?? null,
+                        ...(inLayout(el) ? {layout: true} : {})});
         }
     }
     // the start of the text under each heading, to judge whether the heading describes it: each piece of text

@@ -186,7 +186,8 @@ class ReportPage:
     def found_by(self, finding):
         source, item = finding["source"], self.items.get(finding.get("item"), {})
         if source == "checker":
-            return "The link checker"
+            rated = self.fleet and finding.get("impact")
+            return "The link checker" + ("; the link agent rated its impact" if rated else "")
         if source == "axe":
             return "axe-core"
         if self.fleet:
