@@ -36,6 +36,9 @@ def parse_args():
     parser.add_argument("--max-output-tokens", type=int, default=FLEET.max_output_tokens,
                         help="ollama only: the most tokens an agent may write per turn, thinking included "
                              f"(default {FLEET.max_output_tokens})")
+    parser.add_argument("--plan-from", metavar="THREAD_ID",
+                        help="use again the crawl and the plan of an earlier run, by the thread id it printed, "
+                             "instead of crawling the site and asking the orchestrator")
     parser.add_argument("--recrawl", action="store_true",
                         help="crawl the site again, even if a recent crawl of it was saved")
     parser.add_argument("--max-pages", type=int, default=CONFIG.crawl.max_pages,
@@ -53,6 +56,8 @@ def parse_args():
     except SiteFileError as error:
         parser.error(str(error))
     args.url = site.site.url
+    if args.plan_from and args.recrawl:
+        parser.error("--plan-from uses the earlier run's crawl, so it can't go with --recrawl")
     if args.max_pages < 1:
         parser.error("--max-pages must be at least 1")
     args.worker_model = agent_model(parser, args.worker_backend, args.worker_model, args.no_think,
@@ -76,6 +81,13 @@ async def run(args, site, thread_id):
                 raise SystemExit(f"The run {thread_id} has finished: its report is {snapshot.values.get('report_path')}")
             args, inputs, saved = Namespace(**snapshot.values["run"]), None, snapshot.values
             print(f"=====Resuming {thread_id}, at {', '.join(snapshot.next)}=====")
+        elif args.plan_from:
+            earlier = (await graph.aget_state({"configurable": {"thread_id": args.plan_from}})).values
+            if not earlier.get("plan"):
+                raise SystemExit(f"The run {args.plan_from} has no plan to use again"
+                                 + (f": {earlier['error']}" if earlier.get("error") else ""))
+            inputs.update(plan=earlier["plan"], pages=earlier["pages"],
+                          crawl={**earlier["crawl"], "reused": True, "seconds": 0.0})
         lead = Namespace(url=args.url, backend="gemini", model=args.model, no_think=False,
                          max_output_tokens=CONFIG.ollama.max_output_tokens)
         context = Context(args=args, lead=lead, workspace=Workspace(args),
@@ -84,6 +96,8 @@ async def run(args, site, thread_id):
                           resumed=saved is not None)
         if saved is not None:
             context.workspace.restore(saved)
+        elif args.plan_from:
+            context.workspace.restore(inputs)  # the earlier run's pages
         try:
             with propagate_attributes(session_id=thread_id):
                 await graph.ainvoke(inputs, config, context=context, durability="sync")

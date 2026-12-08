@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Tool
 from agent import run_agent_async
 from common import CONFIG, read_prompt
+from site_file import PERSONA_ID
 from specialists import AGENTS
 from tools.links import fetch_page_text
 
@@ -24,12 +25,13 @@ class AreaUse(BaseModel):
     why: str = Field(description="Why it is or isn't critical for this persona, in one sentence.")
 
 class PersonaAreas(BaseModel):
-    persona: str = Field(description="The persona, word for word as the site file or added_personas gives it.")
+    persona: str = Field(description="The persona's id, like buyer, as the site file or added_personas gives it.")
     areas: list[AreaUse] = Field(description="Every area this persona uses: the ones they need, the ones they "
                                              "would read along the way, and the ones they pass through.")
 
 class AddedPersona(BaseModel):
-    persona: str = Field(description="Who they are and what they come to the site for, in one sentence.")
+    id: str = Field(description="A short id for them, in lowercase letters and hyphens, like blog-reader.")
+    who: str = Field(description="Who they are and what they come to the site for, in one sentence.")
     why: str = Field(description="The area none of the site file's personas use, which made you add them.")
 
 class LeftOutArea(BaseModel):
@@ -87,17 +89,22 @@ def plan_problems(plan, site, page_ids):
             elif not skills_for(name, site.checks):
                 problems.append(f"{area.name}: {name} checks nothing the site file asks for "
                                 f"({', '.join(site.checks)})")
-    added = [entry.persona for entry in plan.added_personas]
-    personas = site.personas + added
+    site_ids = [persona.id for persona in site.personas]
+    added = [entry.id for entry in plan.added_personas]
+    personas = site_ids + added
     rows = [entry.persona for entry in plan.matrix]
-    problems += [f"added_personas repeats {persona!r}, which the site file already has"
-                 for persona in added if persona in site.personas]
+    problems += [f"added_personas repeats {persona!r}, an id the site file already has: give them another"
+                 for persona in added if persona in site_ids]
+    if repeated(added):
+        problems.append(f"added_personas has {', '.join(repeated(added))} more than once: give each its own id")
+    problems += [f"{persona!r} isn't a valid id: use lowercase letters, digits and hyphens, like blog-reader"
+                 for persona in added if not PERSONA_ID.fullmatch(persona)]
     if repeated(rows):
         problems.append(f"the matrix has more than one row for {', '.join(repeated(rows))}: give each persona one")
     missing = [persona for persona in personas if persona not in rows]
     if missing:
-        problems.append("the matrix has no row for " + "; ".join(missing)
-                        + ": name each persona word for word as the site file or added_personas gives it")
+        problems.append("the matrix has no row for " + ", ".join(missing)
+                        + ": name each persona by its id, as the site file or added_personas gives it")
     problems += [f"the matrix has a row for {persona!r}, which is neither in the site file nor in added_personas"
                  for persona in rows if persona not in personas]
     for entry in plan.matrix:
@@ -171,7 +178,7 @@ def site_prompt(site, pages, page_ids):
     if site.site.languages:
         lines.append(f"Its languages: {', '.join(site.site.languages)}")
     lines += ["", f"What to check: {', '.join(checks)}", f"At most {site.pages_per_area} pages to check per area.", "",
-              "The personas:", *[f"- {persona}" for persona in site.personas], "",
+              "The personas, by id:", *[f"- {persona.id}: {persona.who}" for persona in site.personas], "",
               "The pages you can check, by id: URL, title, main heading, clicks from the start page, and the text of "
               "the first link the crawl followed to it:"]
     for page_id in page_ids:
@@ -226,7 +233,7 @@ def plan_summary(plan, pages):
         lines.append(f"- {entry.persona}")
         lines += [f"    {'CRITICAL ' if use.critical else ''}{use.area}: {use.why}" for use in entry.areas]
     if plan.added_personas:
-        lines += ["Added personas:", *[f"- {entry.persona}: {entry.why}" for entry in plan.added_personas]]
+        lines += ["Added personas:", *[f"- {entry.id}: {entry.who}\n    {entry.why}" for entry in plan.added_personas]]
     if plan.left_out:
         lines += ["Left out:", *[f"- {entry.area}: {entry.why}\n    {len(entry.pages)} pages: "
                                  f"{page_paths(entry.pages, pages)}" for entry in plan.left_out]]

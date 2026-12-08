@@ -3,7 +3,7 @@ problems on {page}: links that don't work, and images, stylesheets or scripts th
 are facts, so don't question them. Your job now is to rate how much each one hurts the site's personas, the people
 the site is checked for, with the skill under "Skill".
 
-The personas:
+The personas, by id:
 {personas}
 
 The page belongs to:

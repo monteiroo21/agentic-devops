@@ -2,16 +2,20 @@ import asyncio
 from typing import Literal
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Send
+from pydantic import ValidationError
 from catalogue import STATIC_CHECKS
-from coordinator import plan_site, plan_summary, skills_for
+from coordinator import SitePlan, plan_problems, plan_site, plan_summary, skills_for
 from executor.context import Context
 from executor.state import Part, State, Task
 from report_builder import write_report
-from result import critical_areas, first_fail, page_areas
+from result import first_fail
 from site_file import SiteFile
 
 async def run_crawler(state: State, runtime: Runtime[Context]):
     workspace = runtime.context.workspace
+    if state.get("plan"):
+        print(f"\n=====Using the crawl and the plan of {runtime.context.args.plan_from}=====")
+        return {}
     print("\n=====Crawling the site=====")
     await asyncio.to_thread(workspace.crawl_site_tool)
     return {"pages": workspace.pages, "crawl": {"started_at": workspace.crawl["started_at"],
@@ -21,7 +25,20 @@ async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal
     workspace = runtime.context.workspace
     if not workspace.to_analyze():
         return Command(update={"error": "the crawl found no page to check"}, goto="build_report")
-    plan, usage = await plan_site(SiteFile.model_validate(state["site"]), workspace, runtime.context.lead)
+    site = SiteFile.model_validate(state["site"])
+    if state.get("plan"):  # --plan-from: an earlier run's plan, made on the same crawl
+        earlier = runtime.context.args.plan_from
+        try:
+            plan = SitePlan.model_validate(state["plan"])
+            problems = plan_problems(plan, site, workspace.to_analyze())
+        except ValidationError:
+            plan, problems = None, ["it was made before personas had ids"]
+        if problems:
+            return Command(update={"error": f"the plan of {earlier} doesn't fit the site file, so make a new one: "
+                                            + "; ".join(problems)}, goto="build_report")
+        print(f"\n=====The plan of {earlier}=====\n{plan_summary(plan, workspace.pages)}")
+        return Command(goto="decompose_plan")
+    plan, usage = await plan_site(site, workspace, runtime.context.lead)
     if plan is None:
         return Command(update={"error": "the orchestrator handed in no plan", "plan_usage": dict(usage)},
                        goto="build_report")
@@ -48,7 +65,6 @@ async def decompose_plan(state: State, runtime: Runtime[Context]):
 async def run_static_tools(state: State, runtime: Runtime[Context]) -> Command[Literal["split_into_parts",
                                                                                      "build_report"]]:
     workspace, runs, site, plan = runtime.context.workspace, [], state["site"], state["plan"]
-    areas_of, critical = page_areas(plan), critical_areas(plan)
     for entry in state["static_tasks"]:
         static, url = STATIC_CHECKS[entry["check"]], workspace.pages[entry["page"]]["url"]
         print(f"\n====={static.agent} calls {static.tool} on {url}=====")
@@ -56,8 +72,7 @@ async def run_static_tools(state: State, runtime: Runtime[Context]) -> Command[L
         runs.append(run)
         if not site["result"]["stop_at_first_fail"] or run["status"] != "checked":
             continue
-        in_critical = any(area in critical for area in areas_of.get(entry["page"], []))
-        failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), site, in_critical)
+        failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), site, plan, entry["page"])
         if failing:
             why = (f"{entry['check']} found {failing.rule}" + (f" ({failing.impact})" if failing.impact else "")
                    + f" on {url}, which matches a fail_when rule")

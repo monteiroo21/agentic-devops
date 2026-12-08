@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from common import IMPACTS
 
 WCAG_LEVEL = re.compile(r"WCAG 2\.[0-2] (A|AA|AAA)")
+PERSONA_ID = re.compile(r"[a-z][a-z0-9-]*")
 CHECKS = ("accessibility", "links")  # the skills' categories
+PRIORITIES = ("primary", "secondary")
 
 class SiteFileError(Exception):
     pass
@@ -38,11 +40,26 @@ class Accessibility(Strict):
             raise ValueError(f"write it like 'WCAG 2.2 AA', not {value!r}")
         return value
 
+class Persona(Strict):
+    id: str  # like buyer: how the plan, the ratings and the report name them
+    who: str  # who they are and what they come to the site for
+    # how much the team cares about them, which fail_when rules can name
+    priority: Literal[PRIORITIES]  # pyright: ignore[reportInvalidTypeForm]
+
+    @field_validator("id")
+    @classmethod
+    def short_id(cls, value):
+        if not PERSONA_ID.fullmatch(value):
+            raise ValueError(f"write it in lowercase letters, digits and hyphens, like blog-reader, not {value!r}")
+        return value
+
 class FailRule(Strict):
     # a problem fails the run when it matches every field the rule gives
+    # this impact or worse
     impact: Literal[IMPACTS] | None = None  # pyright: ignore[reportInvalidTypeForm]
     found_by: Literal["tool", "model"] | None = None
-    area: Literal["critical"] | None = None  # in an area critical for at least one persona
+    # on a page of an area critical for a persona of this priority
+    persona: Literal[PRIORITIES] | None = None  # pyright: ignore[reportInvalidTypeForm]
 
 class Result(Strict):
     fail_when: list[FailRule] = []
@@ -52,7 +69,9 @@ class SiteFile(Strict):
     site: SiteInfo
     checks: list[Literal[CHECKS]] = Field(min_length=1)  # pyright: ignore[reportInvalidTypeForm]
     accessibility: Accessibility | None = None
-    personas: list[str] = Field(min_length=1)
+    personas: list[Persona] = Field(min_length=1)
+    # the priority of the personas the orchestrator adds
+    added_personas: Literal[PRIORITIES] = "secondary"  # pyright: ignore[reportInvalidTypeForm]
     pages_per_area: int = Field(3, ge=1)
     result: Result = Result()
 
@@ -61,9 +80,11 @@ class SiteFile(Strict):
         if "accessibility" in self.checks and self.accessibility is None:
             raise ValueError("checks has accessibility, so the file needs an accessibility section with its required "
                              "WCAG level")
-        repeated = sorted({persona for persona in self.personas if self.personas.count(persona) > 1})
-        if repeated:
-            raise ValueError(f"a persona is listed twice: {', '.join(repeated)}")
+        for field in ("id", "who"):
+            values = [getattr(persona, field) for persona in self.personas]
+            repeated = sorted({value for value in values if values.count(value) > 1})
+            if repeated:
+                raise ValueError(f"two personas have the same {field}: {', '.join(repeated)}")
         return self
 
 def load_site(path):

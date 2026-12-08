@@ -330,7 +330,10 @@ class ReportPage:
                     pages += f' <span class="note">({len(area["pages"])} of {area["area_pages"]})</span>'
                 rows.append(f'<tr><td>{escape(area["area"])}{critical}</td><td>{escape(area["why"])}</td>'
                             f'<td>{pages}</td><td>{found}</td><td>{area["fail_the_run"]}</td></tr>')
-            parts.append(f'<h3>{escape(entry["persona"])}</h3>{added}<table><thead><tr><th scope="col">Area</th>'
+            about = ", ".join(escape(value) for value in (entry["persona"], entry.get("priority")) if value)
+            title = (f'{escape(entry["who"])} <span class="note">({about})</span>' if entry.get("who")
+                     else escape(entry["persona"]))
+            parts.append(f'<h3>{title}</h3>{added}<table><thead><tr><th scope="col">Area</th>'
                          '<th scope="col">Why</th><th scope="col">Pages checked</th><th scope="col">Problems</th>'
                          f'<th scope="col">Fail the run</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
         return ('<section aria-labelledby="personas"><h2 id="personas">By persona</h2>'

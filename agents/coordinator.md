@@ -20,12 +20,12 @@ Your job:
    its menu. Count every step of what they came for, including the ones that support it, like signing in to see an
    order or contacting the site's owners. Say whether each is critical for them: it is when the persona can't do what
    they came for if that area fails them, which includes an area they can't get past to reach the rest. Say why in
-   one sentence. Name each persona word for word as the site file gives it.
+   one sentence. Name each persona by its id.
 6. Add a persona only as a last resort. First give each area to the personas who would use it, even along the way.
    Only if an area is a part of the site that people come to on its own, like a blog, and none of the personas would
-   use it at all, add one persona for it to added_personas, with the area that made you add them. Give them a row in
-   the matrix like the others, with the areas they pass through. Never add a persona just so that pages have one:
-   pages that no persona uses go in left_out (step 7).
+   use it at all, add one persona for it to added_personas, with an id, who they are, and the area that made you add
+   them. Give them a row in the matrix like the others, with the areas they pass through. Never add a persona just so
+   that pages have one: pages that no persona uses go in left_out (step 7).
 7. Put each part of the site that no persona uses, like an old archive, in left_out with all its pages and why, one
    entry per part, and not in areas.
 8. Hand in your plan by calling submit_plan.

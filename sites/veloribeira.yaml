@@ -11,14 +11,23 @@ accessibility:
   preferred: WCAG 2.2 AAA
 
 personas:
-  - A tourist who wants to book a guided tour
-  - A local who wants to buy a bike or gear
-  - A visitor who wants to rent a bike for a day
-  - A customer who needs help with an order or a return
+  - id: tourist
+    who: A tourist who wants to book a guided tour
+    priority: primary
+  - id: buyer
+    who: A local who wants to buy a bike or gear
+    priority: primary
+  - id: renter
+    who: A visitor who wants to rent a bike for a day
+    priority: primary
+  - id: support
+    who: A customer who needs help with an order or a return
+    priority: secondary
+added_personas: secondary
 
 pages_per_area: 3
 
 result:
   fail_when:
-    - {impact: critical, found_by: tool, area: critical}
+    - {impact: critical, found_by: tool, persona: primary}
   stop_at_first_fail: false

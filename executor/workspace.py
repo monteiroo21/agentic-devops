@@ -54,7 +54,8 @@ def problem_facts(problem_id, finding, checked, shown):
     return filled(facts)
 
 def persona_context(page_id, site, plan):
-    personas = site["personas"] + [entry["persona"] for entry in plan.get("added_personas", [])]
+    personas = [f"{persona['id']}: {persona['who']}" for persona in site["personas"]]
+    personas += [f"{entry['id']}: {entry['who']}" for entry in plan.get("added_personas", [])]
     areas = []
     for name in page_areas(plan).get(page_id, []):
         uses = [f"{entry['persona']} ({'critical' if use['critical'] else 'not critical'} for them)"

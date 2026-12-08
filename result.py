@@ -1,4 +1,5 @@
 from collections import Counter
+from common import IMPACTS
 from site_file import Result
 
 TOOL_SOURCES = {"checker", "axe"}  # the static checks' findings; any other source is a model
@@ -7,10 +8,30 @@ PROBLEMS = ("error", "warning")  # needs-review is undecided, info a notice
 def found_by(finding):
     return "tool" if finding.source in TOOL_SOURCES else "model"
 
-def matches(rule, finding, critical):
-    return ((rule.impact is None or rule.impact == finding.impact)
+def at_least(impact, level):
+    return impact in IMPACTS and IMPACTS.index(impact) <= IMPACTS.index(level)
+
+def priorities(site, plan):
+    found = {persona["id"]: persona["priority"] for persona in site["personas"]}
+    found.update({entry["id"]: site["added_personas"] for entry in plan.get("added_personas", [])})
+    return found
+
+def critical_for(plan):
+    by_area = {}
+    for entry in plan["matrix"]:
+        for use in entry["areas"]:
+            if use["critical"]:
+                by_area.setdefault(use["area"], []).append(entry["persona"])
+    return by_area
+
+def matches(rule, finding, personas, priority):
+    return ((rule.impact is None or at_least(finding.impact, rule.impact))
             and (rule.found_by is None or rule.found_by == found_by(finding))
-            and (rule.area is None or critical))
+            and (rule.persona is None or any(priority.get(persona) == rule.persona for persona in personas)))
+
+def fails(finding, rules, areas, critical, priority):
+    personas = {persona for area in areas for persona in critical.get(area, [])}
+    return finding.severity in PROBLEMS and any(matches(rule, finding, personas, priority) for rule in rules)
 
 def page_areas(plan):
     areas_of = {}
@@ -19,13 +40,11 @@ def page_areas(plan):
             areas_of.setdefault(page_id, []).append(area["name"])
     return areas_of
 
-def critical_areas(plan):
-    return {use["area"] for entry in plan["matrix"] for use in entry["areas"] if use["critical"]}
-
-def first_fail(findings, site, critical):
+def first_fail(findings, site, plan, page_id):
     rules = Result.model_validate(site["result"]).fail_when
+    areas, critical, priority = page_areas(plan).get(page_id, []), critical_for(plan), priorities(site, plan)
     return next((finding for finding in findings
-                 if finding.severity in PROBLEMS and any(matches(rule, finding, critical) for rule in rules)), None)
+                 if fails(finding, rules, areas, critical, priority)), None)
 
 def judge_run(findings, state, pages, page_ids):
     # marks each finding with its areas and whether it fails the run; returns the result, why, and the view by persona
@@ -33,12 +52,10 @@ def judge_run(findings, state, pages, page_ids):
     if plan is None or site is None or error:
         return "ERROR", error or "the run stopped before it had a plan", []
     rules = Result.model_validate(site["result"]).fail_when
-    areas_of, critical = page_areas(plan), critical_areas(plan)
+    areas_of, critical, priority = page_areas(plan), critical_for(plan), priorities(site, plan)
     for finding in findings:
         finding.areas = sorted({name for url in finding.pages for name in areas_of.get(page_ids.get(url), [])})
-        finding.in_critical_area = any(name in critical for name in finding.areas)
-        finding.fails_run = (finding.severity in PROBLEMS
-                             and any(matches(rule, finding, finding.in_critical_area) for rule in rules))
+        finding.fails_run = fails(finding, rules, finding.areas, critical, priority)
     problems = [finding for finding in findings if finding.severity in PROBLEMS]
     failing = [finding for finding in problems if finding.fails_run]
     if failing:
@@ -51,10 +68,12 @@ def judge_run(findings, state, pages, page_ids):
         why += "; the run stopped at the first one, as the site file asks, so the rest wasn't checked"
 
     areas = {area["name"]: area for area in plan["areas"]}
-    added = {entry["persona"]: entry["why"] for entry in plan.get("added_personas", [])}
+    who = {persona["id"]: persona["who"] for persona in site["personas"]}
+    who.update({entry["id"]: entry["who"] for entry in plan.get("added_personas", [])})
+    added = {entry["id"]: entry["why"] for entry in plan.get("added_personas", [])}
     by_persona = []
     for entry in plan["matrix"]:
-        rows = []
+        persona, rows = entry["persona"], []
         for use in entry["areas"]:
             here = [finding for finding in problems if use["area"] in finding.areas]
             rows.append({"area": use["area"], "critical": use["critical"], "why": use["why"],
@@ -63,5 +82,6 @@ def judge_run(findings, state, pages, page_ids):
                          "problems": len(here),
                          "by_impact": dict(Counter(finding.impact or "unrated" for finding in here)),
                          "fail_the_run": sum(finding.fails_run for finding in here)})
-        by_persona.append({"persona": entry["persona"], "added_because": added.get(entry["persona"]), "areas": rows})
+        by_persona.append({"persona": persona, "who": who.get(persona), "priority": priority.get(persona),
+                           "added_because": added.get(persona), "areas": rows})
     return result, why, by_persona
