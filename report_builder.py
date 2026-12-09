@@ -36,6 +36,17 @@ class FleetReport(SiteReport):
     static_check_runs: list[dict]  # every run of a static check on a page, in order
     agent_runs: list[dict]  # every agent run on a page, in order: a task, or a part of one
 
+def area_checks(area, checks):
+    found = {}
+    for agent in area["sub_agents"]:
+        for name, static in STATIC_CHECKS.items():
+            if static.agent == agent and static.check in checks:
+                found.setdefault(static.check, []).append(name)
+        for name, skill in AGENTS[agent].skills.items() if agent in AGENTS else []:
+            if skill.category in checks:
+                found.setdefault(skill.category, []).append(name)
+    return {check: list(dict.fromkeys(names)) for check, names in found.items()}
+
 def in_order(report):
     return int(report["task"][1:]), int(report["part"].split(".")[1]) if report["part"] else 0
 
@@ -152,6 +163,10 @@ class ReportBuilder:
         items = list(workspace.memory.items.values())
         findings = workspace.fact_findings() + workspace.item_findings()
         result, result_why, by_persona = judge_run(findings, state, workspace.pages, workspace.page_ids)
+        areas = {area["name"]: area for area in (state.get("plan") or {}).get("areas", [])}
+        for entry in by_persona:
+            for row in entry["areas"]:
+                row["checks"] = area_checks(areas[row["area"]], state["site"]["checks"])
         totals, by_worker = Counter(), {}
         for run in self.runs:
             used = {key: run[key] for key in (*USAGE, "model_s", "collect_s")}

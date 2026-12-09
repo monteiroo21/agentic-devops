@@ -10,7 +10,7 @@ from common import CONFIG, start_tracing
 from executor.context import Context
 from executor.graph import build_graph
 from executor.workspace import Workspace
-from site_file import SiteFileError, load_site
+from site_file import Accessibility, SiteFileError, load_site
 from specialists import BACKENDS, agent_model
 from tools.links import remember_results
 
@@ -98,6 +98,9 @@ async def run(args, site, thread_id):
             context.workspace.restore(saved)
         elif args.plan_from:
             context.workspace.restore(inputs)  # the earlier run's pages
+        levels = (saved or inputs)["site"].get("accessibility")
+        if levels:
+            context.workspace.axe_tags = Accessibility.model_validate(levels).run_tags()
         try:
             with propagate_attributes(session_id=thread_id):
                 await graph.ainvoke(inputs, config, context=context, durability="sync")

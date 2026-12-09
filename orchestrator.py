@@ -100,6 +100,7 @@ class SiteFinding(BaseModel):
     likely_intentional: bool | None = None
     suggested_fix: str | None = None
     areas: list[str] = []  # fleet: the areas of the pages it is on
+    preferred_only: bool = False  # fleet: an axe rule only the site file's preferred level asks for, so it only warns
     fails_run: bool = False  # fleet: whether it matches one of the site file's fail_when rules
 
 class SiteReport(AgentReport):

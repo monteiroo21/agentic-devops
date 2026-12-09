@@ -1,6 +1,6 @@
 from collections import Counter
 from common import IMPACTS
-from site_file import Result
+from site_file import AXE_TAGS, Result, axe_tags
 
 TOOL_SOURCES = {"checker", "axe"}  # the static checks' findings; any other source is a model
 PROBLEMS = ("error", "warning")  # needs-review is undecided, info a notice
@@ -29,9 +29,17 @@ def matches(rule, finding, personas, priority):
             and (rule.found_by is None or rule.found_by == found_by(finding))
             and (rule.persona is None or any(priority.get(persona) == rule.persona for persona in personas)))
 
-def fails(finding, rules, areas, critical, priority):
+def required_tags(site):
+    return axe_tags(site["accessibility"]["required"]) if site.get("accessibility") else None
+
+def preferred_only(finding, required):
+    levels = [tag for tag in getattr(finding, "wcag", None) or [] if tag in AXE_TAGS.values()]
+    return bool(required and levels) and not any(tag in required for tag in levels)
+
+def fails(finding, rules, areas, critical, priority, required):
     personas = {persona for area in areas for persona in critical.get(area, [])}
-    return finding.severity in PROBLEMS and any(matches(rule, finding, personas, priority) for rule in rules)
+    return (finding.severity in PROBLEMS and not preferred_only(finding, required)
+            and any(matches(rule, finding, personas, priority) for rule in rules))
 
 def page_areas(plan):
     areas_of = {}
@@ -44,7 +52,7 @@ def first_fail(findings, site, plan, page_id):
     rules = Result.model_validate(site["result"]).fail_when
     areas, critical, priority = page_areas(plan).get(page_id, []), critical_for(plan), priorities(site, plan)
     return next((finding for finding in findings
-                 if fails(finding, rules, areas, critical, priority)), None)
+                 if fails(finding, rules, areas, critical, priority, required_tags(site))), None)
 
 def judge_run(findings, state, pages, page_ids):
     # marks each finding with its areas and whether it fails the run; returns the result, why, and the view by persona
@@ -53,9 +61,11 @@ def judge_run(findings, state, pages, page_ids):
         return "ERROR", error or "the run stopped before it had a plan", []
     rules = Result.model_validate(site["result"]).fail_when
     areas_of, critical, priority = page_areas(plan), critical_for(plan), priorities(site, plan)
+    required = required_tags(site)
     for finding in findings:
         finding.areas = sorted({name for url in finding.pages for name in areas_of.get(page_ids.get(url), [])})
-        finding.fails_run = fails(finding, rules, finding.areas, critical, priority)
+        finding.preferred_only = preferred_only(finding, required)
+        finding.fails_run = fails(finding, rules, finding.areas, critical, priority, required)
     problems = [finding for finding in findings if finding.severity in PROBLEMS]
     failing = [finding for finding in problems if finding.fails_run]
     if failing:
@@ -64,6 +74,10 @@ def judge_run(findings, state, pages, page_ids):
         result, why = "WARNING", f"{len(problems)} problems, none of them matching the site file's fail_when rules"
     else:
         result, why = "PASS", "no problems found"
+    preferred = sum(finding.preferred_only for finding in problems)
+    if preferred:
+        why += (f"; {preferred} of them are beyond the required level, {site['accessibility']['required']}, so they "
+                "can only warn")
     if state.get("stopped"):
         why += "; the run stopped at the first one, as the site file asks, so the rest wasn't checked"
 

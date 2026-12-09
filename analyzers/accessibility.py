@@ -491,7 +491,7 @@ class AccessibilityAnalyzer(Analyzer):
         Args:
             url: The URL of the web page to check. Leave it out to check the page as it is now.
         """
-        result = await self.check_page(url, "axe", axe_on)
+        result = await self.check_page(url, "axe", lambda page: axe_on(page, getattr(self.args, "axe_tags", None)))
         if result["axe"] is not None:
             self.axe = result["axe"]
         return axe_for_model(result)
@@ -552,7 +552,8 @@ class AccessibilityAnalyzer(Analyzer):
     # Workflow
 
     def collect(self):
-        axe_result = asyncio.run(run_axe(self.args.url)) if getattr(self.args, "collect_axe", True) else None
+        axe_result = (asyncio.run(run_axe(self.args.url, getattr(self.args, "axe_tags", None)))
+                      if getattr(self.args, "collect_axe", True) else None)
         content_result = asyncio.run(get_page_content(self.args.url))
         for tool_name, result in (("run_axe", axe_result), ("get_page_content", content_result)):
             if result is not None and result["error"]:
@@ -570,7 +571,7 @@ class AccessibilityAnalyzer(Analyzer):
         return self.axe is not None or self.content is not None
 
     def collect_axe(self):
-        result = asyncio.run(run_axe(self.args.url))
+        result = asyncio.run(run_axe(self.args.url, getattr(self.args, "axe_tags", None)))
         if result["error"]:
             print(f"=====run_axe could not load {self.args.url}: {result['error']}=====")
         self.axe = result["axe"]

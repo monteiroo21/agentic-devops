@@ -6,10 +6,18 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from common import IMPACTS
 
-WCAG_LEVEL = re.compile(r"WCAG 2\.[0-2] (A|AA|AAA)")
+WCAG_LEVEL = re.compile(r"WCAG (2\.[0-2]) (A|AA|AAA)")
+LEVELS = ("A", "AA", "AAA")
+AXE_TAGS = {("2.0", "A"): "wcag2a", ("2.0", "AA"): "wcag2aa", ("2.0", "AAA"): "wcag2aaa", ("2.1", "A"): "wcag21a",
+            ("2.1", "AA"): "wcag21aa", ("2.2", "AA"): "wcag22aa"}
 PERSONA_ID = re.compile(r"[a-z][a-z0-9-]*")
 CHECKS = ("accessibility", "links")  # the skills' categories
 PRIORITIES = ("primary", "secondary")
+
+def axe_tags(level):
+    version, grade = WCAG_LEVEL.fullmatch(level).groups()
+    return [tag for (tag_version, tag_grade), tag in AXE_TAGS.items()
+            if tag_version <= version and LEVELS.index(tag_grade) <= LEVELS.index(grade)]
 
 class SiteFileError(Exception):
     pass
@@ -39,6 +47,17 @@ class Accessibility(Strict):
         if value is not None and not WCAG_LEVEL.fullmatch(value):
             raise ValueError(f"write it like 'WCAG 2.2 AA', not {value!r}")
         return value
+
+    @model_validator(mode="after")
+    def preferred_above(self):
+        if self.preferred and not set(axe_tags(self.preferred)) - set(axe_tags(self.required)):
+            raise ValueError(f"preferred ({self.preferred}) must ask for more than required ({self.required}), like "
+                             "WCAG 2.2 AAA")
+        return self
+
+    def run_tags(self):
+        # the axe rules to run: the required level's, which can fail the run, and the preferred level's, which only warn
+        return list(dict.fromkeys(axe_tags(self.required) + (axe_tags(self.preferred) if self.preferred else [])))
 
 class Persona(Strict):
     id: str  # like buyer: how the plan, the ratings and the report name them

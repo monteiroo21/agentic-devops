@@ -74,13 +74,16 @@ class Workspace(Orchestrator):
         super().__init__(args)
         self.work = {}  # by page id: the page's tools and what they collected
         self.link_impacts = {}  # by URL: the link-agent's rating of a problem the link checker found
+        self.axe_tags = None  # the axe rules the site file's accessibility levels ask for
 
     def make_judges(self):
         return {}  # the agents replace the workflow's judges
 
     def worker_args(self, check, url, site_pages=()):
-        return page_args(check, url, self.args.worker_backend, self.args.worker_model, self.args.no_think,
+        args = page_args(check, url, self.args.worker_backend, self.args.worker_model, self.args.no_think,
                          self.args.max_output_tokens, site_pages)
+        args.axe_tags = self.axe_tags
+        return args
 
     def restore(self, state):
         self.pages = state.get("pages", {})

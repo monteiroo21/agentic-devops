@@ -236,6 +236,8 @@ class ReportPage:
         top = [badge(impact_of(finding))] if finding["severity"] in PROBLEMS else []
         if finding.get("fails_run"):
             top.append('<span class="tag">Fails the run</span>')
+        if finding.get("preferred_only"):
+            top.append('<span class="tag">Preferred level only</span>')
         if finding.get("likely_intentional"):
             top.append('<span class="tag">Looks deliberate</span>')
         rows = "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in facts)
@@ -328,18 +330,21 @@ class ReportPage:
                 pages = ", ".join(self.link(url) for url in area["pages"])
                 if area.get("area_pages"):
                     pages += f' <span class="note">({len(area["pages"])} of {area["area_pages"]})</span>'
+                checks = "; ".join(f'{escape(check)}: {escape(", ".join(name.replace("-", " ") for name in names))}'
+                                   for check, names in area.get("checks", {}).items())
                 rows.append(f'<tr><td>{escape(area["area"])}{critical}</td><td>{escape(area["why"])}</td>'
-                            f'<td>{pages}</td><td>{found}</td><td>{area["fail_the_run"]}</td></tr>')
+                            f'<td>{pages}</td><td>{checks}</td><td>{found}</td><td>{area["fail_the_run"]}</td></tr>')
             about = ", ".join(escape(value) for value in (entry["persona"], entry.get("priority")) if value)
             title = (f'{escape(entry["who"])} <span class="note">({about})</span>' if entry.get("who")
                      else escape(entry["persona"]))
             parts.append(f'<h3>{title}</h3>{added}<table><thead><tr><th scope="col">Area</th>'
-                         '<th scope="col">Why</th><th scope="col">Pages checked</th><th scope="col">Problems</th>'
+                         '<th scope="col">Why</th><th scope="col">Pages checked</th><th scope="col">Checks</th>'
+                         '<th scope="col">Problems</th>'
                          f'<th scope="col">Fail the run</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
         return ('<section aria-labelledby="personas"><h2 id="personas">By persona</h2>'
-                '<p class="note">Each persona\'s areas, as the orchestrator matched them, with the problems found on '
-                'the pages checked there. A problem on pages of several areas, like one in the menu, counts in '
-                'each.</p>' + "".join(parts) + "</section>")
+                '<p class="note">Each persona\'s areas, as the orchestrator matched them, with what is checked there '
+                'and the problems found on the pages checked. A problem on pages of several areas, like one in the '
+                'menu, counts in each.</p>' + "".join(parts) + "</section>")
 
     def problems_section(self):
         parts = []
