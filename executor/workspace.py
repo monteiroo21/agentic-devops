@@ -75,6 +75,7 @@ class Workspace(Orchestrator):
         self.work = {}  # by page id: the page's tools and what they collected
         self.link_impacts = {}  # by URL: the link-agent's rating of a problem the link checker found
         self.axe_tags = None  # the axe rules the site file's accessibility levels ask for
+        self.stopped = None  # why a static check stopped the run at its first fail
 
     def make_judges(self):
         return {}  # the agents replace the workflow's judges
@@ -96,6 +97,7 @@ class Workspace(Orchestrator):
                 self.lands_on[record["page"]] = record["lands_on"]
         for record in state.get("static_runs", []):
             self.link_impacts.update(record.get("impacts") or {})
+        self.stopped = state.get("stopped") or None
 
     def page_work(self, page_id):
         if page_id not in self.work:

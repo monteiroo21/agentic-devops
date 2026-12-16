@@ -2,6 +2,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field
 from pydantic_ai import Tool
 from agent import run_agent_async
+from catalogue import STATIC_CHECKS
 from common import CONFIG, read_prompt
 from site_file import PERSONA_ID
 from specialists import AGENTS
@@ -39,8 +40,13 @@ class LeftOutArea(BaseModel):
     pages: list[str] = Field(description="The ids of all its pages, like p3.")
     why: str = Field(description="Why no persona uses it.")
 
+class AgentTurn(BaseModel):
+    agent: str = Field(description="The agent's name, like page-agent.")
+    why: str = Field(description="Why it runs at this point in the order, in one sentence.")
+
 class SitePlan(BaseModel):
-    areas: list[Area] = Field(description="The parts of the site to check.")
+    areas: list[Area] = Field(description="The parts of the site to check, in the order each agent checks them "
+                                          "(step 8).")
     matrix: list[PersonaAreas] = Field(description="Every persona, the site file's and the ones you added, with the "
                                                    "areas they use.")
     added_personas: list[AddedPersona] = Field(
@@ -48,6 +54,8 @@ class SitePlan(BaseModel):
     left_out: list[LeftOutArea] = Field(
         [], description="The parts of the site no persona uses, one entry each, with why. Empty if there are "
                         "none.")
+    agent_order: list[AgentTurn] = Field(description="Every agent you chose for an area, once, in the order they run "
+                                                     "(step 9): each checks all its pages before the next one starts.")
 
 def skills_for(agent_name, checks):
     # the agent's skills that check what the site file asks for
@@ -130,6 +138,20 @@ def plan_problems(plan, site, page_ids):
     missing = [page_id for page_id in page_ids if page_id not in placed]
     if missing:
         problems.append(f"{', '.join(missing)} is in no area and not in left_out: put each page where it belongs")
+    chosen = list(dict.fromkeys(name for area in plan.areas for name in area.sub_agents if name in AGENTS))
+    order = [turn.agent for turn in plan.agent_order]
+    problems += [f"agent_order: {name!r} isn't an agent; they are {', '.join(AGENTS)}"
+                 for name in dict.fromkeys(order) if name not in AGENTS]
+    if repeated(order):
+        problems.append(f"agent_order has {', '.join(repeated(order))} more than once: give each agent one turn")
+    missing = [name for name in chosen if name not in order]
+    if missing:
+        problems.append(f"agent_order has no turn for {', '.join(missing)}, which you chose for an area: give every "
+                        "agent you chose one turn")
+    unchosen = [name for name in dict.fromkeys(order) if name in AGENTS and name not in chosen]
+    if unchosen:
+        problems.append(f"agent_order has {', '.join(unchosen)}, which no area chooses: choose it for an area or take "
+                        "it out of agent_order")
     return problems
 
 def reject(problems):
@@ -152,6 +174,13 @@ def settled(plan, site, page_ids):
         pages = [page_id for page_id in dict.fromkeys(entry.pages) if page_id in page_ids and page_id not in placed]
         left_out.append(entry.model_copy(update={"pages": pages}))
         placed.update(pages)
+    used = list(dict.fromkeys(name for area in areas for name in area.sub_agents))
+    order = []
+    for turn in plan.agent_order:
+        if turn.agent in used and all(kept.agent != turn.agent for kept in order):
+            order.append(turn)
+    order += [AgentTurn(agent=name, why="it wasn't in the orchestrator's order, so it runs last") for name in used
+              if all(kept.agent != name for kept in order)]
     names = {area.name for area in areas}
     matrix = []
     for entry in plan.matrix:
@@ -160,12 +189,19 @@ def settled(plan, site, page_ids):
             if use.area in names and use.area not in uses:
                 uses[use.area] = use
         matrix.append(entry.model_copy(update={"areas": list(uses.values())}))
-    return plan.model_copy(update={"areas": areas, "matrix": matrix, "left_out": left_out})
+    return plan.model_copy(update={"areas": areas, "matrix": matrix, "left_out": left_out, "agent_order": order})
+
+def tool_lines(agent):
+    return "".join(f"\n  Its deterministic tool, for {static.check}: {static.tool} ({name}), which {static.description} "
+                   f"When the site file asks to check {static.check}, it runs at the start of this agent's turn, on "
+                   "every page it checks, and its results are facts that go into the report as they are."
+                   for name, static in STATIC_CHECKS.items() if static.agent == agent.name)
 
 def coordinator_prompt():
     roster = "\n".join(f"- {agent.name}: {agent.description} Its skills:\n"
                        + "\n".join(f"  - {skill.name} ({skill.category}): {skill.description}"
                                    for skill in agent.skills.values())
+                       + tool_lines(agent)
                        for agent in AGENTS.values())
     return read_prompt(FLEET.folder / "coordinator.md", roster=roster, open_per_call=FLEET.open_pages_per_call)
 
@@ -178,7 +214,11 @@ def site_prompt(site, pages, page_ids):
     if site.site.languages:
         lines.append(f"Its languages: {', '.join(site.site.languages)}")
     lines += ["", f"What to check: {', '.join(checks)}", f"At most {site.pages_per_area} pages to check per area.", "",
-              "The personas, by id:", *[f"- {persona.id}: {persona.who}" for persona in site.personas], "",
+              "The personas, by id, with their priority:",
+              *[f"- {persona.id} ({persona.priority}): {persona.who}" for persona in site.personas],
+              f"The personas you add are {site.added_personas}.",
+              "When a problem fails the run, the run " + ("stops there." if site.result.stop_at_first_fail
+                                                         else "goes on and checks everything."), "",
               "The pages you can check, by id: URL, title, main heading, clicks from the start page, and the text of "
               "the first link the crawl followed to it:"]
     for page_id in page_ids:
@@ -228,6 +268,8 @@ def plan_summary(plan, pages):
         lines += [f"- {area.name}: {area.about}", f"    agents: {', '.join(area.sub_agents)}",
                   f"    check: {page_paths(area.check, pages)}",
                   f"    all {len(area.pages)} pages: {page_paths(area.pages, pages)}"]
+    lines.append("Agent order:")
+    lines += [f"{number}. {turn.agent}: {turn.why}" for number, turn in enumerate(plan.agent_order, 1)]
     lines.append("Matrix:")
     for entry in plan.matrix:
         lines.append(f"- {entry.persona}")

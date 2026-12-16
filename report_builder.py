@@ -157,7 +157,8 @@ class ReportBuilder:
     def site_report(self):
         state, context, workspace = self.state, self.context, self.workspace
         args, usage = context.args, Counter(state.get("plan_usage", {}))
-        static_runs = state.get("static_runs", [])
+        order = {(entry["check"], entry["page"]): number for number, entry in enumerate(state.get("static_tasks", []))}
+        static_runs = sorted(state.get("static_runs", []), key=lambda run: order.get((run["check"], run["page"]), 0))
         self.page_reports()
         left_out = self.left_out_pairs()
         items = list(workspace.memory.items.values())
@@ -212,7 +213,7 @@ class ReportBuilder:
             thread_id=context.thread_id,
             resumed=context.resumed,
             error=state.get("error"),
-            stopped_early=state.get("stopped"),
+            stopped_early=state.get("stopped") or None,
             plan=state.get("plan"),
             result=result,
             result_why=result_why,

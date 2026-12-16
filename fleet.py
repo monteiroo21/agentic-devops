@@ -8,7 +8,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from agent import ModelUnavailable
 from common import CONFIG, start_tracing
 from executor.context import Context
-from executor.graph import build_graph
+from executor.graph import RECURSION_LIMIT, build_graph
 from executor.workspace import Workspace
 from site_file import Accessibility, SiteFileError, load_site
 from specialists import BACKENDS, agent_model
@@ -71,7 +71,7 @@ async def run(args, site, thread_id):
     FLEET.checkpoints.parent.mkdir(parents=True, exist_ok=True)
     async with AsyncSqliteSaver.from_conn_string(str(FLEET.checkpoints)) as checkpointer:
         graph = build_graph(checkpointer)
-        config = {"configurable": {"thread_id": thread_id}}
+        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
         inputs, saved = {"run": vars(args), "site": site.model_dump() if site else None}, None
         if args.resume:
             snapshot = await graph.aget_state(config)

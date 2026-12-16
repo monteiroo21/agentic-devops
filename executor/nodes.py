@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from catalogue import STATIC_CHECKS
 from coordinator import SitePlan, plan_problems, plan_site, plan_summary, skills_for
 from executor.context import Context
-from executor.state import Part, State, Task
+from executor.state import Part, State, StaticCall, StaticTask, Task
 from report_builder import write_report
 from result import first_fail
 from site_file import SiteFile
@@ -32,7 +32,7 @@ async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal
             plan = SitePlan.model_validate(state["plan"])
             problems = plan_problems(plan, site, workspace.to_analyze())
         except ValidationError:
-            plan, problems = None, ["it was made before personas had ids"]
+            plan, problems = None, ["it was made by an older version of the orchestrator"]
         if problems:
             return Command(update={"error": f"the plan of {earlier} doesn't fit the site file, so make a new one: "
                                             + "; ".join(problems)}, goto="build_report")
@@ -48,56 +48,80 @@ async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal
 async def decompose_plan(state: State, runtime: Runtime[Context]):
     plan, checks = state["plan"], state["site"]["checks"]
     pages, tasks, planned = [], [], set()
-    for area in plan["areas"]:
-        for page_id in area["check"]:
-            if page_id not in pages:
-                pages.append(page_id)
-            for agent in area["sub_agents"]:
-                skills = skills_for(agent, checks)
-                if skills and (agent, page_id) not in planned:
+    for turn in plan["agent_order"]:
+        agent, skills = turn["agent"], skills_for(turn["agent"], checks)
+        for area in plan["areas"] if skills else []:
+            for page_id in area["check"] if agent in area["sub_agents"] else []:
+                if page_id not in pages:
+                    pages.append(page_id)
+                if (agent, page_id) not in planned:
                     planned.add((agent, page_id))
                     tasks.append(Task(task=f"t{len(tasks) + 1}", agent=agent, page=page_id, skills=skills))
-    static_tasks = [{"check": name, "page": task["page"]} for task in tasks for name, static in STATIC_CHECKS.items()
-                    if static.agent == task["agent"] and static.check in checks]
-    print(f"\n====={len(tasks)} agent tasks and {len(static_tasks)} static checks on {len(pages)} pages=====")
-    return {"static_tasks": static_tasks, "tasks": tasks}
+    turns = list(dict.fromkeys(task["agent"] for task in tasks))
+    static_tasks = [StaticTask(check=name, page=task["page"]) for task in tasks
+                    for name, static in STATIC_CHECKS.items() if static.agent == task["agent"] and static.check in checks]
+    print(f"\n====={len(tasks)} agent tasks and {len(static_tasks)} static checks on {len(pages)} pages, in "
+          f"{len(turns)} turns: {', '.join(turns)}=====")
+    return {"static_tasks": static_tasks, "tasks": tasks, "turns": turns, "turn": 0}
 
-async def run_static_tools(state: State, runtime: Runtime[Context]) -> Command[Literal["split_into_parts",
-                                                                                     "build_report"]]:
-    workspace, runs, site, plan = runtime.context.workspace, [], state["site"], state["plan"]
-    for entry in state["static_tasks"]:
+async def start_turn(state: State) -> Command[Literal["call_static_tool", "split_into_parts", "build_report"]]:
+    turns, turn = state["turns"], state["turn"]
+    if state.get("stopped") or turn >= len(turns):
+        return Command(goto="build_report")
+    agent = turns[turn]
+    print(f"\n=====Turn {turn + 1} of {len(turns)}: {agent}=====")
+    calls = [Send("call_static_tool", StaticCall(**entry, site=state["site"], plan=state["plan"]))
+             for entry in state["static_tasks"] if STATIC_CHECKS[entry["check"]].agent == agent]
+    return Command(goto=calls or "split_into_parts")
+
+async def call_static_tool(call: StaticCall, runtime: Runtime[Context]):
+    workspace, site, plan = runtime.context.workspace, call["site"], call["plan"]
+    entry = StaticTask(check=call["check"], page=call["page"])
+    async with runtime.context.slots:
+        if workspace.stopped:
+            return {}  # an earlier tool found a problem that fails the run, so this one isn't called
         static, url = STATIC_CHECKS[entry["check"]], workspace.pages[entry["page"]]["url"]
         print(f"\n====={static.agent} calls {static.tool} on {url}=====")
         run = await workspace.run_static_tool(entry, site, plan)
-        runs.append(run)
-        if not site["result"]["stop_at_first_fail"] or run["status"] != "checked":
-            continue
+        if not site["result"]["stop_at_first_fail"] or run["status"] != "checked" or workspace.stopped:
+            return {"static_runs": [run]}
         failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), site, plan, entry["page"])
-        if failing:
-            why = (f"{entry['check']} found {failing.rule}" + (f" ({failing.impact})" if failing.impact else "")
-                   + f" on {url}, which matches a fail_when rule")
-            print(f"\n=====Stopping at the first fail: {why}=====")
-            return Command(update={"static_runs": runs, "stopped": why}, goto="build_report")
-    return Command(update={"static_runs": runs}, goto="split_into_parts")
+        if not failing:
+            return {"static_runs": [run]}
+        why = (f"{entry['check']} found {failing.rule}" + (f" ({failing.impact})" if failing.impact else "")
+               + f" on {url}, which matches a fail_when rule")
+        print(f"\n=====Stopping at the first fail: {why}=====")
+        workspace.stopped = why  # the turn's other tool runs, waiting for the slot, see it and aren't called
+        return {"static_runs": [run], "stopped": why}
+
+async def after_static_tools(state: State) -> Command[Literal["split_into_parts", "build_report"]]:
+    return Command(goto="build_report" if state.get("stopped") else "split_into_parts")
 
 async def split_into_parts(state: State, runtime: Runtime[Context]):
-    workspace, items, parts, reports = runtime.context.workspace, {}, [], []
-    for task in state["tasks"]:
+    # the current agent's tasks; the items of earlier turns are kept, so item ids go on from theirs
+    workspace, agent = runtime.context.workspace, state["turns"][state["turn"]]
+    items, parts, reports = dict(state.get("items", {})), [], []
+    tasks = [task for task in state["tasks"] if task["agent"] == agent]
+    for task in tasks:
         task_parts, task_reports = await workspace.split_task(task, items)
         parts += task_parts
         reports += task_reports
-    print(f"\n====={len(state['tasks'])} tasks in {len(parts)} parts, {len(items)} distinct items=====")
+    new = len(items) - len(state.get("items", {}))
+    print(f"\n====={agent}: {len(tasks)} tasks in {len(parts)} parts, {new} distinct items=====")
     return {"items": items, "parts": parts, "reports": reports}
 
 def fan_out(state: State):
     if not state.get("parts"):
-        return "build_report"
+        return "end_turn"
     return [Send("run_sub_agent", part) for part in state["parts"]]
 
 async def run_sub_agent(part: Part, runtime: Runtime[Context]):
     async with runtime.context.slots:
         report = await runtime.context.workspace.run_part(part)
     return {"reports": [report]}
+
+async def end_turn(state: State):
+    return {"turn": state["turn"] + 1}
 
 async def build_report(state: State, runtime: Runtime[Context]):
     await runtime.context.workspace.recollect(state)
