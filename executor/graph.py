@@ -7,7 +7,6 @@ from executor.context import Context
 from executor.state import State
 
 FLEET = CONFIG.fleet
-# the most steps a run can take: crawl, plan, tasks and report, and six per agent turn
 RECURSION_LIMIT = 10 + 6 * len(FLEET.agents)
 
 def worth_retrying(error):
@@ -16,8 +15,7 @@ def worth_retrying(error):
 def build_graph(checkpointer=None):
     builder = StateGraph(State, context_schema=Context)
     builder.add_node("run_crawler", nodes.run_crawler)
-    builder.add_node("build_plan", nodes.build_plan)  # goes on to decompose_plan, or to build_report with no plan
-    builder.add_node("decompose_plan", nodes.decompose_plan)
+    builder.add_node("build_plan", nodes.build_plan)  # goes on to start_turn, or to build_report with no plan
     builder.add_node("start_turn", nodes.start_turn)  # the next agent's tool runs or parts, or the report
     builder.add_node("call_static_tool", nodes.call_static_tool,
                      retry_policy=RetryPolicy(max_attempts=FLEET.model_attempts,
@@ -31,7 +29,6 @@ def build_graph(checkpointer=None):
     builder.add_node("build_report", nodes.build_report)
     builder.add_edge(START, "run_crawler")
     builder.add_edge("run_crawler", "build_plan")
-    builder.add_edge("decompose_plan", "start_turn")
     builder.add_edge("call_static_tool", "after_static_tools")  # once every branch has finished
     builder.add_conditional_edges("split_into_parts", nodes.fan_out, ["run_sub_agent", "end_turn"])
     builder.add_edge("run_sub_agent", "end_turn")  # once every branch has finished

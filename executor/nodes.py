@@ -21,7 +21,7 @@ async def run_crawler(state: State, runtime: Runtime[Context]):
     return {"pages": workspace.pages, "crawl": {"started_at": workspace.crawl["started_at"],
                                                 "reused": workspace.crawl_reused, "seconds": workspace.crawl_s}}
 
-async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal["decompose_plan", "build_report"]]:
+async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal["start_turn", "build_report"]]:
     workspace = runtime.context.workspace
     if not workspace.to_analyze():
         return Command(update={"error": "the crawl found no page to check"}, goto="build_report")
@@ -37,42 +37,31 @@ async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal
             return Command(update={"error": f"the plan of {earlier} doesn't fit the site file, so make a new one: "
                                             + "; ".join(problems)}, goto="build_report")
         print(f"\n=====The plan of {earlier}=====\n{plan_summary(plan, workspace.pages)}")
-        return Command(goto="decompose_plan")
+        return Command(goto="start_turn")
     plan, usage = await plan_site(site, workspace, runtime.context.lead)
     if plan is None:
         return Command(update={"error": "the orchestrator handed in no plan", "plan_usage": dict(usage)},
                        goto="build_report")
     print(f"\n=====The orchestrator's plan=====\n{plan_summary(plan, workspace.pages)}")
-    return Command(update={"plan": plan.model_dump(), "plan_usage": dict(usage)}, goto="decompose_plan")
-
-async def decompose_plan(state: State, runtime: Runtime[Context]):
-    plan, checks = state["plan"], state["site"]["checks"]
-    pages, tasks, planned = [], [], set()
-    for turn in plan["agent_order"]:
-        agent, skills = turn["agent"], skills_for(turn["agent"], checks)
-        for area in plan["areas"] if skills else []:
-            for page_id in area["check"] if agent in area["sub_agents"] else []:
-                if page_id not in pages:
-                    pages.append(page_id)
-                if (agent, page_id) not in planned:
-                    planned.add((agent, page_id))
-                    tasks.append(Task(task=f"t{len(tasks) + 1}", agent=agent, page=page_id, skills=skills))
-    turns = list(dict.fromkeys(task["agent"] for task in tasks))
-    static_tasks = [StaticTask(check=name, page=task["page"]) for task in tasks
-                    for name, static in STATIC_CHECKS.items() if static.agent == task["agent"] and static.check in checks]
-    print(f"\n====={len(tasks)} agent tasks and {len(static_tasks)} static checks on {len(pages)} pages, in "
-          f"{len(turns)} turns: {', '.join(turns)}=====")
-    return {"static_tasks": static_tasks, "tasks": tasks, "turns": turns, "turn": 0}
+    return Command(update={"plan": plan.model_dump(), "plan_usage": dict(usage)}, goto="start_turn")
 
 async def start_turn(state: State) -> Command[Literal["call_static_tool", "split_into_parts", "build_report"]]:
-    turns, turn = state["turns"], state["turn"]
-    if state.get("stopped") or turn >= len(turns):
+    hand_offs, turn, checks = state["plan"]["hand_offs"], state.get("turn", 0), state["site"]["checks"]
+    while turn < len(hand_offs) and not hand_offs[turn]["pages"]:
+        turn += 1
+    if state.get("stopped") or turn >= len(hand_offs):
         return Command(goto="build_report")
-    agent = turns[turn]
-    print(f"\n=====Turn {turn + 1} of {len(turns)}: {agent}=====")
+    agent, pages = hand_offs[turn]["agent"], hand_offs[turn]["pages"]
+    first, skills = len(state.get("tasks", [])), skills_for(agent, checks)
+    tasks = [Task(task=f"t{first + number}", agent=agent, page=page_id, skills=skills)
+             for number, page_id in enumerate(pages, 1)]
+    static_tasks = [StaticTask(check=name, page=page_id) for page_id in pages
+                    for name, static in STATIC_CHECKS.items() if static.agent == agent and static.check in checks]
+    print(f"\n=====Turn {turn + 1} of {len(hand_offs)}: {agent}, on {len(pages)} pages=====")
     calls = [Send("call_static_tool", StaticCall(**entry, site=state["site"], plan=state["plan"]))
-             for entry in state["static_tasks"] if STATIC_CHECKS[entry["check"]].agent == agent]
-    return Command(goto=calls or "split_into_parts")
+             for entry in static_tasks]
+    return Command(update={"turn": turn, "tasks": tasks, "static_tasks": static_tasks},
+                   goto=calls or "split_into_parts")
 
 async def call_static_tool(call: StaticCall, runtime: Runtime[Context]):
     workspace, site, plan = runtime.context.workspace, call["site"], call["plan"]
@@ -99,7 +88,7 @@ async def after_static_tools(state: State) -> Command[Literal["split_into_parts"
 
 async def split_into_parts(state: State, runtime: Runtime[Context]):
     # the current agent's tasks; the items of earlier turns are kept, so item ids go on from theirs
-    workspace, agent = runtime.context.workspace, state["turns"][state["turn"]]
+    workspace, agent = runtime.context.workspace, state["plan"]["hand_offs"][state["turn"]]["agent"]
     items, parts, reports = dict(state.get("items", {})), [], []
     tasks = [task for task in state["tasks"] if task["agent"] == agent]
     for task in tasks:

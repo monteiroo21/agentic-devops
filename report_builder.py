@@ -36,9 +36,13 @@ class FleetReport(SiteReport):
     static_check_runs: list[dict]  # every run of a static check on a page, in order
     agent_runs: list[dict]  # every agent run on a page, in order: a task, or a part of one
 
-def area_checks(area, checks):
+def agent_units(agent):
+    return ([name for name, static in STATIC_CHECKS.items() if static.agent == agent]
+            + (list(AGENTS[agent].skills) if agent in AGENTS else []))
+
+def area_checks(area, hand_offs, checks):
     found = {}
-    for agent in area["sub_agents"]:
+    for agent in [hand_off["agent"] for hand_off in hand_offs if set(hand_off["pages"]) & set(area["check"])]:
         for name, static in STATIC_CHECKS.items():
             if static.agent == agent and static.check in checks:
                 found.setdefault(static.check, []).append(name)
@@ -97,10 +101,16 @@ class ReportBuilder:
             for page_id in entry["pages"]:
                 self.unpicked[page_id] = f"left out with {entry['area']}: {entry['why']}"
         self.picked = {page_id for area in plan["areas"] for page_id in area["check"]} if plan else set()
+        self.skipped = {}
+        for hand_off in plan["hand_offs"] if plan else []:
+            for entry in hand_off["skipped"]:
+                for unit in agent_units(hand_off["agent"]):
+                    self.skipped[(unit, entry["page"])] = f"skipped for {hand_off['agent']}: {entry['why']}"
 
     def left_out_pairs(self):
-        return {(unit, page_id): self.unpicked.get(page_id, "the orchestrator put this page in no area")
-                for unit in UNITS for page_id in self.workspace.to_analyze() if page_id not in self.picked}
+        pairs = {(unit, page_id): self.unpicked.get(page_id, "the orchestrator put this page in no area")
+                 for unit in UNITS for page_id in self.workspace.to_analyze() if page_id not in self.picked}
+        return {**pairs, **self.skipped}
 
     def page_result(self, page_id, page, left_out):
         # per check, whether all, some or none of its static checks and skills ran on the page, and why not
@@ -164,10 +174,11 @@ class ReportBuilder:
         items = list(workspace.memory.items.values())
         findings = workspace.fact_findings() + workspace.item_findings()
         result, result_why, by_persona = judge_run(findings, state, workspace.pages, workspace.page_ids)
-        areas = {area["name"]: area for area in (state.get("plan") or {}).get("areas", [])}
+        plan = state.get("plan") or {}
+        areas = {area["name"]: area for area in plan.get("areas", [])}
         for entry in by_persona:
             for row in entry["areas"]:
-                row["checks"] = area_checks(areas[row["area"]], state["site"]["checks"])
+                row["checks"] = area_checks(areas[row["area"]], plan["hand_offs"], state["site"]["checks"])
         totals, by_worker = Counter(), {}
         for run in self.runs:
             used = {key: run[key] for key in (*USAGE, "model_s", "collect_s")}

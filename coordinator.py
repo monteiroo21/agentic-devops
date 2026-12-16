@@ -17,7 +17,6 @@ class Area(BaseModel):
                                          "this purpose.")
     check: list[str] = Field(description="The ids of the pages to check, among its pages: the few that best show what "
                                          "its pages are like.")
-    sub_agents: list[str] = Field(description="The agents that check its pages, by name, like page-agent.")
 
 class AreaUse(BaseModel):
     area: str = Field(description="The area's name, as in areas.")
@@ -40,13 +39,20 @@ class LeftOutArea(BaseModel):
     pages: list[str] = Field(description="The ids of all its pages, like p3.")
     why: str = Field(description="Why no persona uses it.")
 
-class AgentTurn(BaseModel):
+class SkippedPage(BaseModel):
+    page: str = Field(description="The page's id, like p3.")
+    why: str = Field(description="Why this agent has nothing to check on it, in one sentence.")
+
+class HandOff(BaseModel):
     agent: str = Field(description="The agent's name, like page-agent.")
     why: str = Field(description="Why it runs at this point in the order, in one sentence.")
+    pages: list[str] = Field(description="The ids of the pages it checks, in the order it checks them (step 8): every "
+                                         "page to check, but the ones in skipped.")
+    skipped: list[SkippedPage] = Field([], description="The pages to check that this agent has nothing to check on, "
+                                                       "each with why. Almost always empty.")
 
 class SitePlan(BaseModel):
-    areas: list[Area] = Field(description="The parts of the site to check, in the order each agent checks them "
-                                          "(step 8).")
+    areas: list[Area] = Field(description="The parts of the site to check.")
     matrix: list[PersonaAreas] = Field(description="Every persona, the site file's and the ones you added, with the "
                                                    "areas they use.")
     added_personas: list[AddedPersona] = Field(
@@ -54,8 +60,9 @@ class SitePlan(BaseModel):
     left_out: list[LeftOutArea] = Field(
         [], description="The parts of the site no persona uses, one entry each, with why. Empty if there are "
                         "none.")
-    agent_order: list[AgentTurn] = Field(description="Every agent you chose for an area, once, in the order they run "
-                                                     "(step 9): each checks all its pages before the next one starts.")
+    hand_offs: list[HandOff] = Field(description="One hand-off for each agent whose skills are in the categories the "
+                                                 "site file asks to check, in the order the agents run (step 9): each "
+                                                 "checks all its pages before the next one starts.")
 
 def skills_for(agent_name, checks):
     # the agent's skills that check what the site file asks for
@@ -89,14 +96,6 @@ def plan_problems(plan, site, page_ids):
             problems.append(f"{area.name} has {len(set(area.check))} pages to check, more than the "
                             f"{site.pages_per_area} an area may have: keep the ones that best show what its pages are "
                             "like")
-        if not area.sub_agents:
-            problems.append(f"{area.name} has no agents: choose the ones that check it")
-        for name in area.sub_agents:
-            if name not in AGENTS:
-                problems.append(f"{area.name}: {name!r} isn't an agent; they are {', '.join(AGENTS)}")
-            elif not skills_for(name, site.checks):
-                problems.append(f"{area.name}: {name} checks nothing the site file asks for "
-                                f"({', '.join(site.checks)})")
     site_ids = [persona.id for persona in site.personas]
     added = [entry.id for entry in plan.added_personas]
     personas = site_ids + added
@@ -138,20 +137,38 @@ def plan_problems(plan, site, page_ids):
     missing = [page_id for page_id in page_ids if page_id not in placed]
     if missing:
         problems.append(f"{', '.join(missing)} is in no area and not in left_out: put each page where it belongs")
-    chosen = list(dict.fromkeys(name for area in plan.areas for name in area.sub_agents if name in AGENTS))
-    order = [turn.agent for turn in plan.agent_order]
-    problems += [f"agent_order: {name!r} isn't an agent; they are {', '.join(AGENTS)}"
-                 for name in dict.fromkeys(order) if name not in AGENTS]
-    if repeated(order):
-        problems.append(f"agent_order has {', '.join(repeated(order))} more than once: give each agent one turn")
-    missing = [name for name in chosen if name not in order]
+    return problems + hand_off_problems(plan, site)
+
+def hand_off_problems(plan, site):
+    problems = []
+    to_check = list(dict.fromkeys(page_id for area in plan.areas for page_id in area.check))
+    needed = [name for name in AGENTS if skills_for(name, site.checks)]
+    given = [hand_off.agent for hand_off in plan.hand_offs]
+    problems += [f"hand_offs: {name!r} isn't an agent; they are {', '.join(AGENTS)}"
+                 for name in dict.fromkeys(given) if name not in AGENTS]
+    problems += [f"hand_offs: {name} checks nothing the site file asks for ({', '.join(site.checks)}): take its "
+                 "hand-off out" for name in dict.fromkeys(given) if name in AGENTS and name not in needed]
+    if repeated(given):
+        problems.append(f"hand_offs has {', '.join(repeated(given))} more than once: give each agent one hand-off")
+    missing = [name for name in needed if name not in given]
     if missing:
-        problems.append(f"agent_order has no turn for {', '.join(missing)}, which you chose for an area: give every "
-                        "agent you chose one turn")
-    unchosen = [name for name in dict.fromkeys(order) if name in AGENTS and name not in chosen]
-    if unchosen:
-        problems.append(f"agent_order has {', '.join(unchosen)}, which no area chooses: choose it for an area or take "
-                        "it out of agent_order")
+        problems.append(f"hand_offs has no hand-off for {', '.join(missing)}: give each agent whose skills the site "
+                        "file asks for one hand-off, with every page to check")
+    for hand_off in plan.hand_offs:
+        if hand_off.agent not in needed:
+            continue
+        listed = hand_off.pages + [entry.page for entry in hand_off.skipped]
+        outside = [page_id for page_id in dict.fromkeys(listed) if page_id not in to_check]
+        if outside:
+            problems.append(f"{hand_off.agent}: {', '.join(outside)} isn't one of the pages to check: give an agent "
+                            "only pages that an area picks to check")
+        if repeated(listed):
+            problems.append(f"{hand_off.agent} has {', '.join(repeated(listed))} more than once in its pages and "
+                            "skipped: list each page once")
+        left = [page_id for page_id in to_check if page_id not in listed]
+        if left:
+            problems.append(f"{hand_off.agent}: {', '.join(left)} is neither in its pages nor in its skipped: give it "
+                            "every page to check, and skip a page only when it has nothing to check there, with why")
     return problems
 
 def reject(problems):
@@ -165,22 +182,31 @@ def settled(plan, site, page_ids):
             continue
         pages = [page_id for page_id in dict.fromkeys(area.pages) if page_id in page_ids and page_id not in placed]
         check = [page_id for page_id in dict.fromkeys(area.check) if page_id in pages][:site.pages_per_area]
-        agents = [name for name in dict.fromkeys(area.sub_agents) if name in AGENTS and skills_for(name, site.checks)]
-        if check and agents:
-            areas.append(area.model_copy(update={"pages": pages, "check": check, "sub_agents": agents}))
+        if check:
+            areas.append(area.model_copy(update={"pages": pages, "check": check}))
             placed.update(pages)
     left_out = []
     for entry in plan.left_out:
         pages = [page_id for page_id in dict.fromkeys(entry.pages) if page_id in page_ids and page_id not in placed]
         left_out.append(entry.model_copy(update={"pages": pages}))
         placed.update(pages)
-    used = list(dict.fromkeys(name for area in areas for name in area.sub_agents))
-    order = []
-    for turn in plan.agent_order:
-        if turn.agent in used and all(kept.agent != turn.agent for kept in order):
-            order.append(turn)
-    order += [AgentTurn(agent=name, why="it wasn't in the orchestrator's order, so it runs last") for name in used
-              if all(kept.agent != name for kept in order)]
+    to_check = [page_id for area in areas for page_id in area.check]
+    hand_offs = []
+    for hand_off in plan.hand_offs:
+        if (hand_off.agent not in AGENTS or not skills_for(hand_off.agent, site.checks)
+                or any(kept.agent == hand_off.agent for kept in hand_offs)):
+            continue
+        pages = [page_id for page_id in dict.fromkeys(hand_off.pages) if page_id in to_check]
+        skipped, seen = [], set(pages)
+        for entry in hand_off.skipped:
+            if entry.page in to_check and entry.page not in seen:
+                skipped.append(entry)
+                seen.add(entry.page)
+        pages += [page_id for page_id in to_check if page_id not in seen]
+        hand_offs.append(hand_off.model_copy(update={"pages": pages, "skipped": skipped}))
+    hand_offs += [HandOff(agent=name, why="the orchestrator gave it no hand-off, so it checks every page, last",
+                          pages=list(to_check))
+                  for name in AGENTS if skills_for(name, site.checks) and all(kept.agent != name for kept in hand_offs)]
     names = {area.name for area in areas}
     matrix = []
     for entry in plan.matrix:
@@ -189,7 +215,7 @@ def settled(plan, site, page_ids):
             if use.area in names and use.area not in uses:
                 uses[use.area] = use
         matrix.append(entry.model_copy(update={"areas": list(uses.values())}))
-    return plan.model_copy(update={"areas": areas, "matrix": matrix, "left_out": left_out, "agent_order": order})
+    return plan.model_copy(update={"areas": areas, "matrix": matrix, "left_out": left_out, "hand_offs": hand_offs})
 
 def tool_lines(agent):
     return "".join(f"\n  Its deterministic tool, for {static.check}: {static.tool} ({name}), which {static.description} "
@@ -265,11 +291,13 @@ def page_paths(page_ids, pages):
 def plan_summary(plan, pages):
     lines = ["Areas:"]
     for area in plan.areas:
-        lines += [f"- {area.name}: {area.about}", f"    agents: {', '.join(area.sub_agents)}",
-                  f"    check: {page_paths(area.check, pages)}",
+        lines += [f"- {area.name}: {area.about}", f"    check: {page_paths(area.check, pages)}",
                   f"    all {len(area.pages)} pages: {page_paths(area.pages, pages)}"]
-    lines.append("Agent order:")
-    lines += [f"{number}. {turn.agent}: {turn.why}" for number, turn in enumerate(plan.agent_order, 1)]
+    lines.append("Hand-offs:")
+    for number, hand_off in enumerate(plan.hand_offs, 1):
+        lines += [f"{number}. {hand_off.agent} ({len(hand_off.pages)} pages): {hand_off.why}",
+                  f"    pages: {page_paths(hand_off.pages, pages)}"]
+        lines += [f"    skipped {page_paths([entry.page], pages)}: {entry.why}" for entry in hand_off.skipped]
     lines.append("Matrix:")
     for entry in plan.matrix:
         lines.append(f"- {entry.persona}")
