@@ -1,4 +1,7 @@
 import asyncio
+import json
+import time
+from pathlib import Path
 from typing import Literal
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Send
@@ -7,7 +10,8 @@ from catalogue import STATIC_CHECKS
 from coordinator import SitePlan, plan_problems, plan_site, plan_summary, skills_for
 from executor.context import Context
 from executor.state import Part, State, StaticCall, StaticTask, Task
-from report_builder import write_report
+from report_agent import run_report_agent
+from report_builder import save_report, write_report
 from result import first_fail
 from site_file import SiteFile
 
@@ -115,3 +119,23 @@ async def end_turn(state: State):
 async def build_report(state: State, runtime: Runtime[Context]):
     await runtime.context.workspace.recollect(state)
     return {"report_path": str(write_report(state, runtime.context))}
+
+async def write_summary(state: State, runtime: Runtime[Context]):
+    path = Path(state["report_path"])
+    report = json.loads(path.read_text())
+    if report.get("report_agent"):
+        return {}
+    start = time.perf_counter()
+    written = await run_report_agent(report, runtime.context.workspace.worker_args("links", report["target"]))
+    if written is None:
+        return {}
+    summary, causes, record = written
+    seconds = round(time.perf_counter() - start, 1)
+    report.update(narrative=summary, causes=causes, report_agent={**record, "seconds": seconds},
+                  duration_s=round(report["duration_s"] + seconds, 1), tools_s=round(report["tools_s"] + seconds, 1))
+    if summary:
+        print(f"\n=====The report agent's summary=====\n{summary}")
+    for cause in causes:
+        print(f"- {cause['cause']} ({', '.join(cause['problems'])})")
+    save_report(path, report)
+    return {}

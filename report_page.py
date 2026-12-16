@@ -78,6 +78,10 @@ details.group > summary { padding: 12px 16px; cursor: pointer; display: flex; fl
 details.group > summary .title { font-weight: 600; flex: 1 1 320px; }
 details.group[open] > summary { border-bottom: 1px solid var(--hairline); }
 .group-body { padding: 4px 16px 16px; }
+ul.cause-problems { margin: 8px 0 0; padding-left: 20px; }
+ul.cause-problems li { margin: 6px 0; }
+.card .id { margin-left: auto; color: var(--ink-2); font-size: 13px; }
+.card:target { outline: 2px solid var(--link); }
 ol.findings { list-style: none; margin: 0; padding: 0; }
 .card { margin-top: 12px; padding: 12px 16px; }
 .card .top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
@@ -100,6 +104,17 @@ th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom
 th { font-size: 13px; color: var(--ink-2); font-weight: 600; }
 tr:last-child td { border-bottom: none; }
 footer { max-width: 1080px; margin: 48px auto 32px; padding: 0 24px; color: var(--ink-2); font-size: 13px; }
+"""
+
+SCRIPT = """
+document.addEventListener("click", (event) => {
+  // a link to a problem's card opens the folded group it is in
+  const link = event.target.closest('a[href^="#f"]');
+  const card = link && document.getElementById(link.getAttribute("href").slice(1));
+  for (let group = card && card.closest("details"); group; group = group.parentElement.closest("details")) {
+    group.open = true;
+  }
+});
 """
 
 def impact_of(finding):
@@ -162,6 +177,8 @@ class ReportPage:
         self.items = {item["id"]: item for item in report["items"]}
         findings = report["findings"]
         self.problems = [finding for finding in findings if finding["severity"] in PROBLEMS]
+        self.by_id = {f"F{number}": finding for number, finding in enumerate(self.problems, 1)}  # as the report agent
+        self.ids = {id(finding): problem_id for problem_id, finding in self.by_id.items()}
         self.to_review = [finding for finding in findings if finding["severity"] == "needs-review"]
         self.notices = [finding for finding in findings if finding["severity"] == "info"]
 
@@ -240,9 +257,13 @@ class ReportPage:
             top.append('<span class="tag">Preferred level only</span>')
         if finding.get("likely_intentional"):
             top.append('<span class="tag">Looks deliberate</span>')
+        problem_id = self.ids.get(id(finding))
+        if problem_id:
+            top.append(f'<span class="id">{problem_id}</span>')
         rows = "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in facts)
         top_html = f'<div class="top">{"".join(top)}</div>' if top else ""
-        return f'<li class="card">{top_html}<dl class="facts">{rows}</dl></li>'
+        anchor = f' id="{problem_id.lower()}"' if problem_id else ""
+        return f'<li class="card"{anchor}>{top_html}<dl class="facts">{rows}</dl></li>'
 
     def group(self, findings, review=False):
         first = findings[0]
@@ -297,21 +318,59 @@ class ReportPage:
 
     def summary(self):
         narrative = self.report.get("narrative")
-        if self.fleet and self.report.get("stopped_early"):
-            return ('<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">The run '
-                    f'stopped at the first problem that fails it, as the site file asks: '
-                    f'{escape(self.report["stopped_early"])}. The checks after it didn\'t run.</p></section>')
-        if self.fleet and not narrative:
-            error = self.report.get("error")
-            if not error:
-                return ""
-            return (f'<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">The run '
-                    f'stopped early: {escape(error)}.</p></section>')
-        unfinished = ("some pages may not have been checked" if self.fleet
-                      else "some items may not have been reviewed")
-        text = escape(narrative) if narrative else f"The orchestrator stopped before it wrote a summary, so {unfinished}."
+        if self.fleet:
+            return self.fleet_summary(narrative)
+        text = (escape(narrative) if narrative
+                else "The orchestrator stopped before it wrote a summary, so some items may not have been reviewed.")
         return (f'<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="narrative">{text}</p>'
                 '</section>')
+
+    def fleet_summary(self, narrative):
+        report, parts, note = self.report, [], ""
+        if report.get("stopped_early"):
+            parts.append('The run stopped at the first problem that fails it, as the site file asks: '
+                         f'{escape(report["stopped_early"])}. The checks after it didn\'t run.')
+        elif report.get("error"):
+            parts.append(f'The run stopped early: {escape(report["error"])}.')
+        if narrative:
+            parts.append(escape(narrative))
+            note = ('<p class="note">Written by the report agent from the problems below. It changes none of them, '
+                    'nor the result.</p>')
+        elif (report.get("report_agent") or {}).get("error"):
+            note = f'<p class="note">The report agent wrote no summary: {escape(report["report_agent"]["error"])}.</p>'
+        if not parts and not note:
+            return ""
+        paragraphs = "".join(f'<p class="narrative">{part}</p>' for part in parts)
+        return f'<section aria-labelledby="summary"><h2 id="summary">Summary</h2>{paragraphs}{note}</section>'
+
+    def where(self, finding):
+        if finding["check"] == "links":
+            what = (f'“{escape(finding["text"])}” → ' if finding.get("text") else "") + self.link(finding["url"])
+        elif finding.get("html") or finding.get("selector"):
+            code = " ".join((finding.get("html") or finding["selector"]).split())
+            what = f'<code>{escape(code if len(code) <= 120 else code[:119] + "…")}</code>'
+        else:
+            what = ""
+        pages = finding["pages"]
+        on = ", ".join(self.link(url) for url in pages) if len(pages) <= SHOWN_PAGES else f"{len(pages)} pages"
+        return " · ".join(part for part in (what, f"on {on}") if part)
+
+    def causes_section(self):
+        groups = []
+        for cause in self.report.get("causes") or []:
+            members = [(problem_id, self.by_id[problem_id]) for problem_id in cause["problems"]
+                       if problem_id in self.by_id]
+            lines = "".join(f'<li>{badge(impact_of(finding))} <a href="#{problem_id.lower()}">{problem_id}</a> '
+                            f'{escape(title_of(finding))} · {self.where(finding)}</li>'
+                            for problem_id, finding in members)
+            groups.append(f'<details class="group"><summary><span class="title">{escape(cause["cause"])}</span>'
+                          f'<span class="meta">{len(members)} problems</span></summary>'
+                          f'<div class="group-body"><ul class="cause-problems">{lines}</ul></div></details>')
+        if not groups:
+            return ""
+        return ('<section aria-labelledby="causes"><h2 id="causes">Shared causes</h2>'
+                '<p class="note">Problems the report agent found to share one cause, so that one change fixes them '
+                'all. Each problem is still listed under Problems, with its facts.</p>' + "".join(groups) + "</section>")
 
     def persona_section(self):
         personas = self.report.get("by_persona") or []
@@ -426,7 +485,7 @@ class ReportPage:
                     f'agents made {report["worker_llm_requests"]} over {runs} runs '
                     f'({tokens(report["worker_input_tokens"])} in, {tokens(report["worker_output_tokens"])} out), and '
                     f'judged {report["coverage"]["items"]["elements_judged"]} elements across pages. Their answers are '
-                    'final: the orchestrator doesn\'t review them.</footer>')
+                    'final: the orchestrator doesn\'t review them.' + self.report_agent_note() + '</footer>')
         decisions = report["decisions"]
         changed = ", ".join(f"{kind.replace('->', ' → ')}: {number}" for kind, number in decisions.items()
                             if kind != "confirmed")
@@ -437,14 +496,22 @@ class ReportPage:
                 f'confirmed {decisions.get("confirmed", 0)} of their verdicts'
                 + (f" and changed others ({changed})" if changed else "") + ".</footer>")
 
+    def report_agent_note(self):
+        agent = self.report.get("report_agent")
+        if not agent:
+            return ""
+        return (f' The report agent made {agent["llm_requests"]} requests for the summary '
+                f'({tokens(agent["input_tokens"])} in, {tokens(agent["output_tokens"])} out).')
+
     def html(self):
         return (f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
                 f'<title>Site check of {escape(self.host)}, {self.started()}</title>\n<style>{CSS}</style>\n'
-                f'</head>\n<body>\n{self.header()}\n<main>\n{self.summary()}\n{self.persona_section()}\n'
+                f'</head>\n<body>\n{self.header()}\n<main>\n{self.summary()}\n{self.causes_section()}\n'
+                f'{self.persona_section()}\n'
                 f'{self.problems_section()}\n'
                 f'{self.review_section()}\n{self.notices_section()}\n{self.overturned_section()}\n'
-                f'{self.pages_section()}\n</main>\n{self.footer()}\n</body>\n</html>\n')
+                f'{self.pages_section()}\n</main>\n{self.footer()}\n<script>{SCRIPT}</script>\n</body>\n</html>\n')
 
 def report_page(report):
     return ReportPage(report).html()

@@ -27,11 +27,15 @@ def build_graph(checkpointer=None):
                                               initial_interval=FLEET.model_retry_wait_s, retry_on=worth_retrying))
     builder.add_node("end_turn", nodes.end_turn)
     builder.add_node("build_report", nodes.build_report)
+    builder.add_node("write_summary", nodes.write_summary,
+                     retry_policy=RetryPolicy(max_attempts=FLEET.model_attempts,
+                                              initial_interval=FLEET.model_retry_wait_s, retry_on=worth_retrying))
     builder.add_edge(START, "run_crawler")
     builder.add_edge("run_crawler", "build_plan")
     builder.add_edge("call_static_tool", "after_static_tools")  # once every branch has finished
     builder.add_conditional_edges("split_into_parts", nodes.fan_out, ["run_sub_agent", "end_turn"])
     builder.add_edge("run_sub_agent", "end_turn")  # once every branch has finished
     builder.add_edge("end_turn", "start_turn")
-    builder.add_edge("build_report", END)
+    builder.add_edge("build_report", "write_summary")
+    builder.add_edge("write_summary", END)
     return builder.compile(checkpointer=checkpointer)

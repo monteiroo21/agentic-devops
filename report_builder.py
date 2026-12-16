@@ -1,3 +1,4 @@
+import json
 import time
 from collections import Counter
 from pydantic import BaseModel
@@ -35,6 +36,8 @@ class FleetReport(SiteReport):
     agent_coverage: dict[str, dict[str, dict[str, int]]]  # per agent and skill: its pages by how it ended, its items
     static_check_runs: list[dict]  # every run of a static check on a page, in order
     agent_runs: list[dict]  # every agent run on a page, in order: a task, or a part of one
+    causes: list[dict] = []  # the report agent's groups of problems that share one cause: cause, problem ids like F3
+    report_agent: dict | None = None  # how the report agent's run went, and what its model used
 
 def agent_units(agent):
     return ([name for name, static in STATIC_CHECKS.items() if static.agent == agent]
@@ -216,7 +219,7 @@ class ReportBuilder:
         return FleetReport(
             **report_fields(context.lead, context.started_at, context.start, usage),
             counts=dict(Counter(finding.severity for finding in findings)),
-            narrative=None,  # the coordinator doesn't see the results, so it writes no summary of them
+            narrative=None,  # the report agent writes it, once the report is saved
             rejected_submissions=usage["rejected_submissions"],
             unbacked_claims=usage["unbacked_claims"],
             text_replies=usage["text_replies"],
@@ -260,12 +263,15 @@ class ReportBuilder:
             agent_runs=self.runs,
         )
 
+def save_report(path, report):
+    path.write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    page = path.with_suffix(".html")
+    page.write_text(report_page(report))
+    print(f"=====Report saved to {path}, and as a page to {page}=====")
+
 def write_report(state, context):
     report = ReportBuilder(state, context).site_report()
     path = report_path("fleet", context.lead)
-    path.write_text(report.model_dump_json(indent=2))
-    page = path.with_suffix(".html")
-    page.write_text(report_page(report.model_dump(mode="json")))
-    print(f"=====Report saved to {path}, and as a page to {page}=====")
+    save_report(path, report.model_dump(mode="json"))
     print(f"=====Result: {report.result}, {report.result_why}=====")
     return path
