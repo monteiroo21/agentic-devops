@@ -1,0 +1,368 @@
+%!TEX encoding = UTF-8 Unicode
+
+%% Thesis cover pages
+%%
+%% Based on the example.tex file provided by Tomás Oliveira e Silva
+%%
+%% Modified by João Paulo Barraca <jpbarraca@ua.pt>
+%% Modified by Filipe Manco <filipe.manco@ua.pt>
+
+% Remove 'coverdepname' parameter to remove department name from cover pages
+% Add 'final' parameter to remove "DOCUMENTO PROVISÓRIO" from cover page
+\documentclass[11pt,twoside,a4paper]{report}
+
+%%% This file is a template for the cover of your
+%%%  thesis.
+%%% Lines like this one, starting with %%% , are
+%%%  instructions. Search them to know where and
+%%%  how to edit this file. After editing the
+%%%  document you can delete them.
+%%% Items marked with OPTIONAL can be removed.
+%%% Most of the lines you will have to change
+%%%  already have examples to help you understand.
+%%% The complete list of options and commands can
+%%%  be found in uaThesisTemplate.sty
+
+
+%%% Select your area of study and department from
+%%%  the following lists and replace them in the
+%%%  \usepackage declaration ([area,department]).
+%%%
+%%% | area        |   | department |
+%%% ---------------   --------------
+%%% | arts        |   | dao        |
+%%% | sciences    |   | dbio       |
+%%% | education   |   | dcspt      |
+%%% | economy     |   | deca       |
+%%% | engineering |   | degeit     |
+%%% | humanities  |   | de         |
+%%% | health      |   | deti       |
+%%% |             |   | demac      |
+%%% |             |   | decivil    |
+%%% |             |   | dem        |
+%%% |             |   | dfis        |
+%%% |             |   | dlc        |
+%%% |             |   | dmat       |
+%%% |             |   | dq         |
+%%% |             |   | dcm        |
+%%% |             |   | dgeo        |
+%%% ---------------   --------------
+%% Import the UA thesis template
+\usepackage[engineering,deti]{uaThesisTemplate}
+
+
+%% Optional packages for utf8 encoding and T1 fonts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+%% For prettier pages
+\usepackage{lmodern}
+
+%% We will use english and portuguese
+\usepackage[english,portuguese]{babel}
+
+\usepackage{xspace}% used by \sigla
+
+%%% This package is only used to create a dummy
+%%%  text for the abstract. You can remove the
+%%%  following line in the final document.
+%\usepackage{blindtext}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%       DEFINE THESIS COVER FIELDS
+%%                  START
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% Edit thesis year
+%% Thesis Year
+\ThesisYear{\the\year}
+
+
+%%% Uncomment one of the following options:
+%\DocumentTypeThesis
+\DocumentTypeThesisProposal
+%\DocumentTypeDissertation
+
+%%% Uncomment if you are a student of a MAP Doctoral program 
+%%% http://www.map.edu.pt/
+%%% | area                | identifier |
+%%% | Biology of Plants   | bioplant   |
+%%% | Computer Science    | i          |
+%%% | Physics             | fis        |
+%%% | Telecommunications  | tele       |
+
+%\MAPProgram{i}
+
+%%% Edit author's name
+%% Author's full name
+\Author{FIRST NAME\\LAST NAME}
+
+%%% Edit thesis title in Portuguese
+%% Thesis Mandatory Title in Portuguese
+\TitlePT{TÍTULO DA TESE (MÁXIMO 70 CARACTERES)}
+
+%%% OPTIONAL: you can write your thesis title in
+%%%  other languages. You can repeat the following
+%%%  line as many times as you want, or remove it
+%%%  if you only want the portuguese title.
+%% Optional Titles in additional languages.
+\TitleEN{THESIS TITLE (MAX 70 CHARACTERS)}
+
+%%% OPTIONAL: add a quotation if you like.
+%% Optional Quotation
+\Quote{\selectlanguage{english}The greatest challenge to any thinker is stating
+the problem in a way that will allow a solution}{Bertrand Russell}
+
+%%% Edit your supervisor's information.
+%%%
+%%% \Supervisor{name}{category}
+%%%
+%%% name   : Supervisor's name
+%%% categoy: One of the following list
+%%%
+%%% | category               |
+%%% --------------------------
+%%% | catedrático            |
+%%% | catedrático convidado  |
+%%% | associado c/ agregação |
+%%% | associado              |
+%%% | auxiliar               |
+%%% | auxiliar convidado     |
+%%% --------------------------
+%% Supervisor information
+\Supervisor{(nome do orientador)}{associado}
+
+%%% OPTIONAL: you can add a second supervisor.
+%%%
+%%% \SecondSupervisor{name}{category}
+%%%  {[preposition: (at, in, no, da)] department}
+%%%  {[preposition: (at, in, do, na)] school}
+%%%
+%%% name      : See above.
+%%% category  : See above.
+%%% department: Can be a department, faculty or
+%%%             other; Choose the preposition
+%%%             accordingly.
+%%% school    : University/Scholl name; Choose the
+%%%             preposition accordingly.
+%% Optional SecondSuperviser information
+\SecondSupervisor{(co-orientador)}{auxiliar convidado}{do Departamento de Matemática}{da Universidade de Aveiro}
+
+%%% Edit your degree information.
+%%%
+%%% \Degree{title}{name}
+%%%
+%%% title: Degree title (Mestre or Doutor)
+%%% name : Degree name
+%% Degree title and name
+\Degree{Mestre}{Engenharia de Computadores e Telemática}
+
+%%% OPTIONAL: edit grant support texts where
+%%%  appropriate. Maximum two.
+%%%
+%%% \GrantText{grant1}{grant2}
+%% Optional Grant support texts
+\GrantText{Texto Apoio financeiro do POCTI no âmbito do III Quadro Comunitário de Apoio.}
+          {Texto Apoio financeiro da FCT e do FSE no âmbito do III Quadro Comunitário de Apoio.}
+
+%%% OPTIONAL: Add a dedication text.
+%% Optional Dedication text
+\Dedication{Dedico este trabalho à minha esposa e filho pelo incansável apoio.}
+
+%%% OPTIONAL: Add an acknowledgement text
+%% Optional Acknowledgement text
+\Acknowledgements{Agradeço toda a ajuda a todos os meus colegas e companheiros.}
+
+%%% Edit the keywords and abstract in Portuguese
+%%% Don't forget to remove the \blindtext[3]
+%%%  declaration.
+%%% Don't remove the \selectlanguage statement or you will end with incorrect hyphenation
+%% Mandatory Keywords and Abstract in Portuguese
+\Abstract{Palavras Chave}{texto livro, arquitetura, história, construção, materiais de construção, saber tradicional.}
+         {Resumo}{\selectlanguage{portuguese}Um resumo é um pequeno apanhado de um trabalho mais longo (como uma tese, dissertação ou trabalho de pesquisa). O resumo relata de forma concisa os objetivos e resultados da sua pesquisa, para que os leitores saibam exatamente o que se aborda no seu documento.\\Embora a estrutura possa variar um pouco dependendo da sua área de estudo, o seu resumo deve descrever o propósito do seu trabalho, os métodos que você usou e as conclusões a que chegou.\\Uma maneira comum de estruturar um resumo é usar a estrutura IMRaD. Isso significa: \begin{itemize} \item Introdução \item Métodos \item Resultados \item Discussão \end{itemize} Veja mais pormenores aqui:\\\texttt{https://www.scribbr.com/dissertation/abstract/}}
+
+%%% OPTIONAL: you can write the keywords and
+%%%  abstract in other languages. You can repeat
+%%%  the following lines as many times as you want
+%%%  or remove them if you only want portuguese.
+%%% Don't remove the \selectlanguage statement or you will end with incorrect hyphenation.
+%%% You can modify the language to any other supported by Latex
+%% Optional Keywords and Abstract in additional languages.
+\Abstract{Keywords}{textbook, architecture, history, construction, construction materials, traditional knowledge.}
+         {Abstract}{\selectlanguage{english}An abstract is a short summary of a longer work (such as a thesis, dissertation or research paper).\\The abstract concisely reports the aims and outcomes of your research, so that readers know exactly what your paper is about.\\Although the structure may vary slightly depending on your discipline, your abstract should describe the purpose of your work, the methods you’ve used, and the conclusions you’ve drawn.\\One common way to structure your abstract is to use the IMRaD structure. This stands for: \begin{itemize} \item Introduction \item Methods \item Results \item Discussion \end{itemize} Check for more details here:\\\texttt{https://www.scribbr.com/dissertation/abstract/}}
+
+%%% Edit the Jury President information.
+%% First Member will be the President of the Jury
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+
+%%% Repeat the above declaration for additional
+%%%  members of the jury as many times as necessary.
+%% Additional members of the Jury
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+\JuriMember{Prof. Doutor João Antunes da Silva}{professor associado da Faculdade de Engenharia da Universidade do Porto}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%       DEFINE THESIS COVER FIELDS
+%%                  END
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\begin{document}
+
+%%% By default we consider portuguese to be the
+%%%  main language (the last one in the usepackage
+%%%  declaration). If you're writing your thesis
+%%%  in english uncomment the following line.
+%%% Set the proper language or you will end with incorrect hyphenation!
+\selectlanguage{english}
+
+
+\MakeCover
+
+\chapter{State of the Art}
+
+\section{Quality Engineering in DevOps}
+
+Software Quality Assurance (QA) is classically defined as a planned and systematic set of actions that gives adequate confidence that a product conforms to its established technical requirements~\cite{ieee610}. In traditional, phase-based processes such as waterfall, that confidence was looked into on the later stages of the process: verification and quality were treated as activities apart from development, addressed only once requirements, design and code were finished~\cite{fitzgerald2017}. QA therefore worked as a gate between building a product and releasing it.
+
+Quality Engineering (QE) takes a wider view, and the term is older than DevOps. It was already used in 1990 for an integrated approach to software quality built on measurement, control and process improvement~\cite{card1990}. Tian describes it as an engineering process that manages the QA activities, testing among them: quality goals are set early, QA activities are planned to meet them, and their results are measured, analyzed and fed back to improve the product and the process, and to decide when the product is ready for release~\cite{tian2005}. Where QA asks whether a product conforms, QE plans, measures and improves quality across the whole lifecycle.
+% check: card1990 (abstract only seen in a catalog) and tian2005 ch. 5 not read yet; ieee610 wording from secondary sources
+
+What made this view practical at the pace of modern delivery was the move to continuous practices. Software development long suffered from disconnects between activities such as planning, testing, integration and release, which were performed episodically and infrequently~\cite{fitzgerald2017}. Continuous verification and continuous testing spread these activities throughout development, instead of concentrating them in a final testing phase~\cite{fitzgerald2017}. DevOps brought the same continuity to the boundary between development and operations~\cite{fitzgerald2017}. Before it, the two were separate silos whose interface was usually a ticket system: developers pushed new versions, operators resisted changes to protect stability, and the transition to production was manual, error-prone and stressful~\cite{leite2019}. Leite et al.\ define DevOps as ``a collaborative and multidisciplinary effort within an organization to automate continuous delivery of new software versions, while guaranteeing their correctness and reliability''~\cite[p.~127:1]{leite2019}.
+
+The central mechanism of DevOps is the deployment pipeline. In Continuous Integration (CI), team members merge their work frequently, often several times a day, and each change is built and tested automatically. Continuous Delivery keeps the application production-ready after it passes automated tests and quality checks, leaving the release itself as a manual decision, and Continuous Deployment removes that last manual step~\cite{shahin2017}. Unit-test frameworks, browser automation and static analysis tools give developers feedback along the pipeline~\cite{leite2019}. The empirical evidence shows that CI tends to enforce automated testing, increasing the number of tests and their coverage, and that it is perceived as a form of continuous quality assessment~\cite{soares2022}. The role of QA changes with it: delivering quality in short cycles requires a high degree of automation, responsibility for quality spreads to team members who also develop and operate the software~\cite{mishra2020}, and keeping a separate QA team becomes questionable~\cite{leite2019}. Research in this area is accordingly described as ``quality engineering work within DevOps''~\cite[p.~44476]{alnafessah2021}.
+
+Automation, however, does not remove the need for judgment. QA in DevOps is often equated with continuous functional testing, and the pressure to deliver faster restricts the depth of that scrutiny, so significant defects still reach production, many of them in properties other than correctness, such as performance, reliability or cost~\cite{alnafessah2021}. The tests are themselves a weak point. Organizations struggle to automate every kind of test, user-interface tests in particular, and unreliable (``flaky''), numerous and slow tests delay feedback and lower the confidence needed to deploy automatically~\cite{shahin2017,leite2019}. In one reported case, QA staff still checked the system by hand while the automated GUI tests ran~\cite{shahin2017}, and some developers come to trust their tests blindly, a ``false sense of confidence'' that is, however, reported by only a few studies~\cite{soares2022}. Automated checks report on what they were written to check; deciding what else matters, and whether a reported problem is real, still falls to people. Alnafessah et al.\ point to artificial intelligence for DevOps as an emerging direction, so far applied mostly to monitoring and fault diagnosis~\cite{alnafessah2021}, which leads to the agents discussed in the next section.
+
+\section{LLM-based agents in software engineering}
+
+As mentioned before, the use of artificial intelligence in DevOps is an emerging direction~\cite{alnafessah2021}. For that, the concept of agents is introduced, to carry out the needed tasks. As defined by Liu et al., agents are autonomous entities that can perceive the environment that surrounds them, and act upon it, based on a specific goal~\cite{liu2024}. With the recent rise of Large Language Models (LLMs), these same agents also went through a shift, with the introduction of LLM-based agents, which leverage the capabilities of these language models to tackle more complex problems, by equipping them with tools and external resources that extend what they can do~\cite{liu2024}. Guo et al.\ follow the same definition of what an agent is, worded for Software Engineering (SE). They describe it as a ``system'' that mimics ``the iterative and interactive workflow of a human developer'', which allows these agents to tackle complex problems at the level of a whole repository~\cite[p.~7]{guo2025}.
+
+Liu et al.\ describe agents through four components: planning, where a bigger task is decomposed to facilitate the end goal; memory, which relates to the agent's capability to store information related to prior actions, observations or thoughts; perception, which refers to the capability of the agent to observe the environment that surrounds it; and finally action, which carries out actions that affect the environment, for example by using tools~\cite{liu2024}. In practice, these components often run in the ReAct loop, first defined by Yao et al., where agents follow a loop of Thought, Action and Observation until their goal is reached~\cite{yao2023}. The introduction of this loop was important, since ``chain-of-thought'' prompting, which reasons only with the model's own capabilities, i.e. without grounding in the external world, can lead to hallucinations~\cite{yao2023}.
+
+The main difference between standalone LLMs and LLM-based agents is, as mentioned, the capability of agents to perceive changes in the environment and, based on those changes, adjust their plans and actions. Standalone LLMs lack this capability, which makes them more prone to hallucinations and weakens their results in SE tasks~\cite{liu2024}. Guo et al.\ map the evolution of how LLMs were applied to SE tasks, going from prompt-based methods, which rely on instructions written by humans, through fine-tuning-based methods, which adapt the model to the SE domain, until reaching agent-based solutions~\cite{guo2025}.
+
+Anthropic also draw a clear distinction between workflows and agents, by defining them both. Despite both being classified as agentic systems, Anthropic define workflows as ``systems where LLMs and tools are orchestrated through predefined code paths''. On the other hand, agents are ``systems where LLMs dynamically direct their own processes and tool usage, maintaining control over how they accomplish tasks''~\cite{anthropic2024}. The difference lies in who decides the next step: the code written by the developer, or the model itself. A peer-reviewed study of program repair agents makes the same distinction, between ``workflow-based'' agents, built as ``a fixed pipeline of subtasks'', and ``open-process'' agents, in which the LLM decides which commands to run~\cite[p.~6]{ceka2026}. Anthropic present the choice as a trade-off: workflows offer ``predictability and consistency for well-defined tasks'', whereas agents bring flexibility at the price of ``higher costs, and the potential for compounding errors''. They recommend ``finding the simplest solution possible, and only increasing complexity when needed''~\cite{anthropic2024}.
+
+Most of the evidence on this trade-off comes from resolving real GitHub issues in the SWE-bench benchmark. SWE-agent showed that the interface through which the model works matters: replacing a plain Linux shell with a few commands built for the model to view, search and edit files, which block common mistakes and report what each command did, raised the share of resolved issues from 11.00\% to 18.00\% with the same model~\cite[Table~1]{yang2024}. Agentless then asked whether this autonomy is needed at all. Its authors name three limitations of agents, namely complex tool design, little control over the agent's decisions, and a weak ability to correct its own mistakes, and split issue resolution into three fixed steps instead: finding the code to change, generating candidate patches, and testing them to choose one. The LLM performs each step, but never chooses what to do next~\cite{xia2025}. With the same model (GPT-4o), Agentless resolved 32.00\% of the issues in SWE-bench Lite at an average cost of \$0.70 per issue, against 18.33\% at \$2.53 for SWE-agent, although several closed-source agents scored higher~\cite[Table~1]{xia2025}. A later study also found a difference in quality: SWE-agent more often produced patches that passed its own reproduction test but failed the benchmark's tests (17--26\% of patched tasks, against 4--5\% for Agentless)~\cite{ceka2026}.
+
+Guo et al.\ show how agents are applied to SE in a survey of 94 solution papers, 64 of which are agent-based, showing the clear shift towards agents to solve these tasks~\cite[Fig.~4]{guo2025}. Additionally, these agents are commonly mapped to individual tasks of the Software Development Lifecycle (SDLC), going from requirements definition to code generation, debugging and IT operations~\cite{liu2024}. Liu et al.\ also address how agents are applied to static checking, i.e. analyzing code for errors and vulnerabilities before execution, and to testing. Furthermore, they note how these LLM-based agentic solutions can be applied to end-to-end development, where multiple agents often work in collaboration on broader problems, and to end-to-end maintenance, such as fixing user-reported issues, the setting in which SWE-agent and Agentless were compared~\cite{liu2024}. This paves the way to the next subsection.
+
+\section{Multi-agent systems for Software Engineering}
+
+Most of the agentic systems applied to SE are multi-agent: nearly 60\% of the SE agents reviewed by Liu et al.\ fall into this category~\cite[p.~39]{liu2024}. Such a system is made up of an orchestration platform and the agents themselves, which can collaborate or compete with each other~\cite[p.~124:4]{he2025}; \cite[p.~3]{liu2024}. Cemri et al.\ define each agent by its prompt specification, its conversation trace and the tools it uses to act on its environment, and list what multiple agents make possible: task decomposition, parallel work, context isolation, the combination of specialised models and diverse reasoning~\cite[p.~1]{cemri2025}. These systems are normally applied to complex tasks that span different knowledge domains, which go beyond what a single agent, usually specialised in one task, can handle~\cite[p.~3]{liu2024}.
+
+In these systems, agents are usually defined by roles, each one covering a different area of SE; a role works as an ``expert persona'' written into the agent's prompt~\cite[p.~39]{liu2024}. For example, the MetaGPT framework defines 5 role-playing agents, each one with a defined SE role, going from Product Manager to QA Engineer~\cite[p.~4]{hong2024}. Its authors borrow their central idea from human organizations, through Standardized Operating Procedures (SOPs): each role has a defined job and produces documents in a fixed format for the roles that need them~\cite[pp.~4, 6]{hong2024}. MetaGPT defines each role as a profile (a name, a profile, a goal and constraints) written into its prompt, plus the tools that agent can use, such as web search for the Product Manager or code execution for the Engineer~\cite[p.~4]{hong2024}. ChatDev also defines a role for each of its agents, although different ones: CEO, CTO, Programmer, Reviewer and Tester~\cite[p.~6]{qian2024}. As shown by He et al., most of these frameworks copy the Waterfall model, and only a few follow Agile instead~\cite[p.~124:9]{he2025}.
+
+Both these solutions (MetaGPT and ChatDev) follow a fixed order of phases, but disagree on how the agents speak with each other. MetaGPT's authors argue that naively chaining LLMs causes cascading hallucinations~\cite[p.~1]{hong2024}, and that information gets distorted when agents only exchange natural-language messages~\cite[p.~6]{hong2024}. Their solution imposes a fixed process, in which agents communicate through structured interfaces instead of chatting: each role outputs documents and diagrams in a fixed format and publishes them to a shared message pool, from which the other roles take only what they subscribe to~\cite[p.~6]{hong2024}. ChatDev, on the other hand, divides development into 3 phases (design, coding and testing), which are then split into 5 subtasks~\cite[p.~6]{qian2024}. In each subtask, the instructor gives instructions and the assistant answers, over several turns, until they agree on a solution~\cite[p.~3]{qian2024} or reach a limit of 10 rounds~\cite[p.~6]{qian2024}. This fixed structure is common: Liu et al.\ found that most end-to-end development systems have no leader, and that each phase simply feeds the next one, in a linear chain~\cite[p.~25]{liu2024}. In the terms of the previous section, these systems are therefore workflows overall, even though each role in MetaGPT reasons and acts like an agent~\cite[p.~4]{hong2024}.
+
+Anthropic, on the other hand, built their multi-agent research system on an orchestrator-worker pattern~\cite{anthropic2025}. It has two kinds of agents: a lead agent, which plans the work and hands it off to specialised subagents that run in parallel, each with its own context window, prompt and tools. The lead agent is the one that launches the subagents, and it decides whether more research is needed, launching more subagents if so~\cite{anthropic2025}. This is the biggest difference to the approaches mentioned above: here, the decision lies with the lead agent, and not with a fixed chain defined in advance, as in MetaGPT or ChatDev. Anthropic also learned that delegation must be explicit. When the lead agent gave short instructions, subagents misread the task or repeated each other's searches, so each subagent now needs ``an objective, an output format, guidance on the tools and sources to use, and clear task boundaries''~\cite{anthropic2025}. This guidance is especially relevant to this work, which uses small language models as workers, discussed later in this chapter.
+
+In the literature reviewed, there are contrasting views on the value that this type of solution brings. Both MetaGPT and ChatDev report that removing the roles from their agents' definitions hurts their results, and in ChatDev this caused the largest drop of all the components removed~\cite[Table~3]{hong2024}; \cite[Table~4]{qian2024}. However, each framework outperforms the other on its own benchmark and metrics~\cite[Table~1]{hong2024}; \cite[Table~1]{qian2024}, so their results cannot be compared directly. Additionally, the studies that measure cost agree that a multi-agent approach consumes more time and resources: ChatDev took about ten times as long as a single-agent baseline~\cite[Table~3]{qian2024}, and Anthropic report that multi-agent systems use about 15 times more tokens than chat interactions~\cite{anthropic2025}. Cemri et al.\ note that the gains of multi-agent systems over single-agent ones, such as Agentless, are often minimal~\cite[p.~1]{cemri2025}. In their own analysis of open-source frameworks, failure rates ranged from 41\% to 86.7\%, with MetaGPT failing 60\% and ChatDev 66.7\% of a set of intentionally simple programming tasks, such as Tic-Tac-Toe or Sudoku~\cite[pp.~2, 19, 21]{cemri2025}. They attribute many of these failures to the design of the systems rather than to the underlying models, but their changes to ChatDev's design only raised its success rate from 25.0\% to 40.6\%~\cite[pp.~9, 27]{cemri2025}. On the other hand, Anthropic show that a multi-agent system with Claude Opus 4 as the orchestrator and Claude Sonnet 4 subagents beats a single Claude Opus 4 agent by 90.2\% on their own internal evaluation~\cite{anthropic2025}, which shows that the literature does not yet agree on how much these systems improve results. Nonetheless, Anthropic note that multi-agent systems are poorly suited to tasks where all agents need the same context or depend heavily on each other, and that ``most coding tasks involve fewer truly parallelizable tasks than research''~\cite{anthropic2025}, the type of task their 90.2\% comes from.
+
+Within these systems, QE is usually one late and shallow step. QA experts form one role category among many, as testers, debuggers or reviewers that work on the code after it is written~\cite[pp.~23--24]{liu2024}. ChatDev's testing phase runs the program and passes the compiler's errors back to the Programmer, and almost half of these errors were missing modules~\cite[p.~8]{qian2024}, while MetaGPT's ablation of roles leaves out its QA Engineer, so its contribution is never measured~\cite[Table~3]{hong2024}. Cemri et al.\ classify 23.5\% of the failures they observed as verification failures~\cite[p.~2]{cemri2025}, and found that many verifiers stop at surface checks, such as whether the code compiles or still contains TODO comments: a chess program generated by ChatDev passed these checks, but broke the rules of chess~\cite[p.~8]{cemri2025}. With the same model, MetaGPT had far fewer design and coordination failures than ChatDev, but 1.56 times as many verification failures, which the authors attribute to ChatDev's dedicated review and testing phases~\cite[pp.~9, 23--24]{cemri2025}. Organising agents well does not, by itself, make their output correct, and Cemri et al.\ call for the practice of traditional software development, where code is tested before it is committed~\cite[p.~8]{cemri2025}. This leads to the agents built specifically for QE tasks, discussed in the next section.
+
+\section{Agents and LLMs for Quality Engineering tasks}
+
+In the literature, there are different QE tasks to which LLM-based agents are applied. He et al.\ review work on four QA task groups: testing, vulnerability detection, bug detection and fault localisation~\cite[p.~124:7]{he2025}. Additionally, Liu et al., in their survey of agents for Software Engineering, cover static code checking, testing and debugging~\cite[pp.~12--21]{liu2024}. For test generation, they report that, although LLMs are promising, the tests they write on their own still contain compilation and runtime errors and wrong assertions, and do not cover enough of the code~\cite[p.~15]{liu2024}. The agents built for this task therefore run the tests they generate and use the resulting error messages to fix them, in a loop~\cite[p.~15]{liu2024}. Static code checking, which Liu et al.\ consider essential in a CI pipeline because it finds quality issues before the tests are even run, is organised in a similar way: agents take the roles of detector, validator and ranker of bugs, and use traditional tools such as CodeQL~\cite[p.~12]{liu2024}. In both tasks, the output of the model is checked by something outside of it, either the execution of the tests or a validator backed by static analysis tools. Finally, Liu et al.\ consider as agents all LLM-based systems that interact with their environment iteratively and act on its feedback~\cite[p.~4]{liu2024}, which includes fixed pipelines such as TestPilot~\cite[p.~16]{liu2024}. This section follows the same broad definition.
+
+For test generation, two systems stand out. Sch{\"a}fer et al.\ say that there are two main problems with traditional automated test-generation tools: the tests they generate are hard to read, and their assertions are usually weak, often missing or too generic~\cite[p.~85]{schafer2024}. They present TestPilot, a tool that generates unit tests for JavaScript libraries using an off-the-shelf LLM, without fine-tuning and without example tests in the prompt~\cite[p.~85]{schafer2024}. Their prompt is the beginning of a test file, which the model is expected to continue, as continuing code is what LLMs are trained to do~\cite[p.~87]{schafer2024}. The first prompt includes only the function's signature, and later prompts add its body, its documentation comment and usage examples taken from the documentation~\cite[p.~88]{schafer2024}. If a generated test fails, the tool re-prompts the model with the failing test and its error message, so the model can fix it, and only the tests that pass are kept~\cite[p.~88]{schafer2024}. With gpt-3.5-turbo, these tests reached a median of 70.2\% statement coverage and 52.8\% branch coverage, against 51.3\% and 25.6\% for Nessie, a traditional feedback-directed test generator for JavaScript~\cite[p.~93]{schafer2024}. However, the median share of generated tests that passed was only 48\%~\cite[p.~93]{schafer2024}, and re-prompting with the error message turned 15.6\% of the failing tests into passing ones~\cite[p.~97]{schafer2024}.
+
+Alshahwan et al., on the other hand, present TestGen-LLM, a tool used at Meta to add new unit tests to test classes that engineers had already written, for the Kotlin code of Instagram and Facebook~\cite[p.~185]{alshahwan2024}. It is an example of what they call Assured Offline LLM-Based SE (Assured Offline LLMSE): the language models are embedded in a larger engineering workflow, which only delivers complete improvements that have been checked, instead of isolated code snippets~\cite[p.~185]{alshahwan2024}. Every generated test must pass three filters: it must build, it must pass on all of its first five executions, which excludes flaky tests, and it must increase coverage~\cite[p.~186]{alshahwan2024}. Failing tests are always discarded, because without an automated oracle the tool cannot tell whether a test found a bug or simply contains a wrong assertion, so only tests that are useful for regression testing are kept~\cite[p.~186]{alshahwan2024}. Every suggestion therefore arrives with evidence that it improves the test class and that it cannot break anything, since tests are only added and never removed, which, according to the authors, is how the tool deals with hallucination~\cite[p.~187]{alshahwan2024}. Nonetheless, it is still an engineer who approves every diff, that is, every proposed code change, so the engineer stays in control~\cite[p.~187]{alshahwan2024}. Most of what the models generate does not survive the filters: in an evaluation on 86 Instagram test classes, 75\% of the classes got a new test that builds, 57\% one that also passes reliably, and only 25\% one that also increases coverage~\cite[p.~190]{alshahwan2024}. In deployment, only 4--5\% of the generated tests passed all three filters~\cite[p.~192]{alshahwan2024}, yet TestGen-LLM improved 196 of the 1,979 test classes it was applied to, and engineers accepted 73\% of its improvements in code review~\cite[p.~191]{alshahwan2024}. The authors prefer to recommend tests at diff time, while the engineer still has the change in mind, rather than after it is merged~\cite[p.~189]{alshahwan2024}, which places QE early in the pipeline, in line with the shift-left practices discussed at the start of this chapter. However, the two LLMs it uses were built internally at Meta and are not described, so the results cannot be tied to a specific model~\cite[p.~185]{alshahwan2024}.
+
+Both systems therefore keep only the tests that pass, which makes them useful for regression testing rather than for finding new bugs~\cite[p.~186]{alshahwan2024}. Sch{\"a}fer et al.\ had in fact expected this from LLMs, since edge cases and unusual inputs are rare in their training data~\cite[p.~86]{schafer2024}. In both, most of the model's output is discarded, and it is running the tests, not the model, that decides what is kept. Both are also fixed pipelines rather than autonomous agents.
+
+For static analysis, Li et al.\ present IRIS, a solution where they apply an LLM-based agent to the detection of security vulnerabilities in Java projects~\cite[p.~1]{li2025}, which Liu et al.\ describe as an agent that uses CodeQL as a tool~\cite[p.~13]{liu2024}. Static taint analysis follows untrusted data from where it enters the program, the sources, to where it can do harm, the sinks~\cite[p.~4]{li2025}. However, it depends on hand-written specifications that say which library APIs are sources and which are sinks, and any API left out of them can hide a vulnerability~\cite[p.~1]{li2025}. It also raises many false alarms, since it cannot tell whether a path it reports can really be exploited~\cite[p.~2]{li2025}. The authors also argue that LLMs cannot do this job alone, as earlier studies found them poor at reasoning about a whole project, which is what this task needs~\cite[p.~2]{li2025}. To address this, their approach brings the two together in four stages, split between CodeQL (the static analysis tool) and the LLM~\cite[pp.~2, 4]{li2025}. CodeQL starts by extracting candidate APIs from the project, which the LLM then labels as sources or sinks for one class of vulnerability at a time, replacing the hand-written specifications~\cite[pp.~4--5]{li2025}. Then CodeQL performs the taint analysis, tracing the data flow from sources to sinks across the whole repository~\cite[p.~4]{li2025}. Finally, the LLM itself reads each path, with the code around its source and sink, and decides whether it is a real vulnerability, filtering out false positives~\cite[p.~6]{li2025}. This last stage is needed because the LLM sometimes labels APIs that have nothing to do with the class of vulnerability, which can produce thousands of paths for a developer to check~\cite[p.~6]{li2025}. The tool therefore does the part that must be exact, while the model does the part that needs judgement. On a benchmark the authors built with 120 real vulnerabilities from Java projects with 300 thousand lines of code on average, CodeQL alone detected 27 vulnerabilities, while IRIS with GPT-4 detected 55~\cite[pp.~2, 8]{li2025}, and it also found four vulnerabilities that were not known before~\cite[p.~8]{li2025}. However, the false discovery rate, that is, the share of alerts that are not real vulnerabilities, only dropped from 90.03\% with CodeQL to 84.82\%~\cite[p.~8]{li2025}. The authors note that this rate is an upper bound, since real vulnerabilities that are not yet known count as false alarms, and that when they checked 50 alerts by hand, 27 showed a possible way to attack the program, which gives an estimated rate of 46\%~\cite[p.~7]{li2025}. Of the seven models tested, from DeepSeekCoder 7B to GPT-4, the smaller ones still detected many vulnerabilities, 52 with DeepSeekCoder 7B and 41 with Llama-3 8B, but with false discovery rates of about 95\%~\cite[pp.~7--8]{li2025}. The filtering stage only improved precision with GPT-4, GPT-3.5 and Llama-3 70B, and made the results of the smaller models worse, as ``smaller models are more likely to respond with `vulnerable'\,''~\cite[p.~9]{li2025}.
+
+Xu et al.\ also present their own approach, FlexFL, applied to a different QE task: fault localisation, which ``targets identifying bug locations within a software system''~\cite[p.~1455]{xu2025}. The earlier LLM-based tools for this task, AutoFL and AgentFL, only work when there is a test that triggers the bug, and cannot use other information, such as bug reports, which may be all that is available when a bug is reported by a user~\cite[p.~1456]{xu2025}. They also run on GPT-3.5 or GPT-4, which raises concerns about data privacy, and AutoFL depends on the built-in function calling of OpenAI's models, which most open-source models do not offer~\cite[p.~1456]{xu2025}. Open-source models, which organisations concerned with privacy can host themselves, have shorter context windows and perform worse~\cite[pp.~1456, 1464]{xu2025}. Their approach has two stages~\cite[p.~1456]{xu2025}. In the first, space reduction, an agent called Agent4SR is combined with traditional fault localisation techniques, which rank the methods of a project by how similar they are to the bug report, or by the code that passing and failing tests execute, to narrow down where the bug may be~\cite[pp.~1456--1457]{xu2025}. This stage produces a list of suspicious methods, capped at 20 due to the model's limited context length~\cite[p.~1463]{xu2025}. In the second, localisation refinement, Agent4LR reads the code of each of these methods and ranks them~\cite[pp.~1456, 1464]{xu2025}. This approach follows the same split as IRIS, where traditional tools narrow the search and the model judges. Their design is built for small open models, and the authors believe they were the first to build fault localisation agents on them~\cite[p.~1456]{xu2025}. The model reasons before each call, in the ReAct style, and its calls are parsed from its text with regular expressions, instead of relying on built-in function calling~\cite[p.~1460]{xu2025}. Since these models do not always write method names exactly as they appear in the code, a post-processing step then matches each name to the closest real one~\cite[p.~1461]{xu2025}. The model used was Llama3-8B-Instruct, and versions with Qwen2-7B and Mistral-Nemo-12B gave comparable results~\cite[pp.~1463, 1467]{xu2025}. On Defects4J, a benchmark of 835 real bugs from Java projects, FlexFL ranked a buggy method first, known as top-1, for 350 bugs, against 222 for SBIR, the best of the traditional techniques~\cite[p.~1463]{xu2025}. On the smaller set of bugs used to evaluate AutoFL, it placed 164 bugs at top-1, more than AutoFL and AgentFL with GPT-3.5, at 146 and 144, although AutoFL with GPT-4 was still the best, at 187~\cite[pp.~1463--1464]{xu2025}. The design for small models is what makes this possible: removing the reasoning step or the post-processing lowered FlexFL's top-1 from 350 to 330 bugs~\cite[p.~1467]{xu2025}, and when the authors ran AutoFL with Llama3-8B instead of GPT-3.5, it located 41 fewer bugs at top-1~\cite[p.~1464]{xu2025}. An agent designed around a large model therefore does not carry over to a small one, and FlexFL works with an 8B model because it was designed for it.
+
+In all four systems, the model therefore works within limits set by something outside of it: running the tests decides which generated tests are kept, and CodeQL or traditional fault localisation techniques decide what the model looks at. Huang et al.\ show why this is needed, although with reasoning tasks rather than code. Without external feedback, every model they tested got worse when asked to correct its own answers, as it could not tell when its reasoning was wrong~\cite[p.~4]{huang2024}, and models debating each other did worse than a simple majority vote over the same number of answers~\cite[p.~7]{huang2024}. Instead, the authors describe running code against unit tests as ``the perfect verifier'' when the expected behaviour is clearly specified~\cite[p.~8]{huang2024}, which is what TestPilot and TestGen-LLM rely on. However, Liu et al.\ consider this integration with tools ``relatively shallow'', as agents mostly filter the tools' false positives, while their own false positives have no automated check~\cite[p.~15]{liu2024}. Additionally, each system covers a single QE task, and none covers the several stages of the pipeline described at the start of this chapter. Finally, most of them depend on large models: static checking agents often need GPT-4 or similar proprietary models~\cite[p.~15]{liu2024}, and the filter in IRIS only helped the larger ones~\cite[p.~9]{li2025}. FlexFL is the exception, but only because it was designed for a small model: an agent built around GPT-3.5 found 41 fewer bugs when moved to Llama3-8B~\cite[p.~1464]{xu2025}. Whether small models can take on QE tasks, and what they need to do so, is discussed in the next section.
+
+\section{Small language models and hybrid SLM-LLM systems}
+
+As the name suggests, small language models (SLMs) differ from LLMs in the number of parameters they have. However, there is no agreed number of parameters at which a language model stops being considered small. Kavathekar et al.\ describe SLMs as having from millions up to a few billion parameters, against the billions of LLMs~\cite[p.~1118]{kavathekar2025}, while Belcak et al.\ define them by hardware instead: an SLM is a model that runs on a common consumer device and still responds quickly enough to serve one user's agentic requests~\cite[p.~2]{belcak2025}. They avoid parameter counts because what counts as ``small'' changes as hardware improves~\cite[p.~15]{belcak2025}, although, as of 2025, they consider most models below 10 billion parameters to be SLMs~\cite[p.~2]{belcak2025}. The literature also agrees on the main problems of LLMs that SLMs can address. Both Zhang et al.\ and Kavathekar et al.\ name latency, computational cost and data privacy among them~\cite[p.~30]{zhang2025}; \cite[p.~1117]{kavathekar2025}. Kavathekar et al.\ link all three to the cloud infrastructure that LLMs depend on, while SLMs can run specific tasks locally, which suits settings where response time and data security matter~\cite[p.~1117]{kavathekar2025}. Running locally also means that sensitive data does not have to be sent over the network~\cite[p.~31]{zhang2025}, the same concern that led Xu et al.\ to build FlexFL on open models~\cite[p.~1456]{xu2025}. Belcak et al.\ go further and argue that SLMs are not only powerful enough for the language tasks of agents, but also more suitable for agentic systems, and more economical for most of the model calls in them~\cite[p.~2]{belcak2025}. Their main reason is that most agent subtasks are ``repetitive, scoped, and non-conversational''~\cite[p.~3]{belcak2025}, so an LLM is more than what is needed, and they estimate that serving a 7 billion parameter SLM is 10 to 30 times cheaper than serving a 70 to 175 billion parameter LLM~\cite[p.~4]{belcak2025}.
+
+However, being smaller also has its costs. Zhang et al.\ point out that, with fewer parameters, SLMs can process less information than LLMs, which makes complex queries, where more of the context has to be understood, harder for them to handle, and leads to answers that are ``less accurate or consistent''~\cite[p.~36]{zhang2025}. Kavathekar et al.\ measured how this affects function calling, where a model has to turn a request into a structured call to a tool, by testing five SLMs, from 1.35 to 3.82 billion parameters, on 60,000 samples~\cite[pp.~1117, 1120]{kavathekar2025}. When given only the instructions, in a zero-shot setting, just one of them, DeepSeek-Coder, produced JSON that could be parsed, and only in 7.34\% of the cases, with a task accuracy of 1.11\%~\cite[pp.~1122--1123]{kavathekar2025}. The main problem was the format rather than the answer itself: models often reached the right answer, but broke the required JSON or kept generating text after it, sometimes starting a new, unrelated query~\cite[pp.~1122--1123]{kavathekar2025}. Since these errors followed no pattern, the authors could not find a systematic way to repair them~\cite[p.~1123]{kavathekar2025}. Running the models locally brought its own problems. On an edge device, the models used about five times less memory than on a server, as they were converted to the GGUF format, but even the fastest, DeepSeek-Coder, took over a minute per request, more than ten times longer than on the server, although this was measured on only 100 prompts~\cite[p.~1122]{kavathekar2025}. The authors conclude that a model that performs well on a server will not necessarily do so on an edge device~\cite[p.~1125]{kavathekar2025}. This is in line with the previous section, where the filter in IRIS made the results of the smaller models worse~\cite[p.~9]{li2025}, and AutoFL lost bugs when moved to a small model~\cite[p.~1464]{xu2025}.
+
+Despite these limitations, the literature describes several fixes, applied either to the model itself or to the system around it. Kavathekar et al.\ tested two of them, few-shot prompting and fine-tuning. Giving the models examples in the prompt raised the share of parsable JSON produced by DeepSeek-Coder from 7.34\% to 89.38\%, and its task accuracy to 55.65\%~\cite[pp.~1122--1123]{kavathekar2025}. Fine-tuning went further: trained with LoRA on a single GPU~\cite[p.~1120]{kavathekar2025}, DeepSeek-Coder and Phi-3-mini produced parsable JSON in over 99\% of the cases, with task accuracies of 85\% and 87\%~\cite[pp.~1122--1123]{kavathekar2025}. However, fine-tuning did not work for every model, as Phi-2, StarCoder2 and Stable-code still produced no parsable JSON after it~\cite[pp.~1122--1123]{kavathekar2025}. The authors also note a trade-off between the two: examples in the prompt are easy to change when the system behind the model changes, while fine-tuning is more robust but needs more compute~\cite[pp.~1124--1125]{kavathekar2025}. Jhandi et al.\ take fine-tuning even further with OPT-350M, a model released in 2022, which after a single epoch of training reached a pass rate of 77.55\% on the ToolBench benchmark, against 26.00\% for ChatGPT and 30.18\% for ToolLLaMA, a 7 billion parameter model~\cite[pp.~1, 3--4]{jhandi2025}. They explain this with what they call ``parameter dilution'': in an LLM, most of the capacity goes to general language, not to the narrow task of calling tools~\cite[p.~5]{jhandi2025}. However, their model was optimised for this benchmark, whose answers were judged by ChatGPT without running the APIs, and the authors admit that it may not generalise to other tools and may need retraining whenever the APIs change~\cite[pp.~3, 5]{jhandi2025}. Kavathekar et al.\ also give design advice for using SLMs, such as wrappers, format checkers or guardrails that enforce the structure of the output outside the model~\cite[p.~1124]{kavathekar2025}. They also point to tools such as TypeChat, which validates the output and re-prompts the model when it fails, and Guidance, which constrains generation token by token~\cite[p.~1124]{kavathekar2025}. However, constraining the output in this way can have a cost. Tam et al.\ found that the more strictly the format of the output was restricted, the worse LLMs generally did on reasoning tasks, in a study that included smaller open models such as Llama-3-8B and Gemma-2-9B~\cite[pp.~2--3]{tam2024}. On one task, every answer that GPT-3.5 Turbo gave in JSON mode had the ``answer'' key ahead of the ``reason'' key, so the model answered before reasoning~\cite[p.~4]{tam2024}. Letting the model answer freely first, and only then converting its answer to JSON, gave almost the same results as no format restriction at all, although on classification tasks the JSON mode helped, so the effect depends on the task~\cite[p.~4]{tam2024}. FlexFL, described in the previous section, follows a similar idea: the model reasons in free text before each call, its calls are then parsed from that text with regular expressions, and the method names it writes are matched to the real ones~\cite[pp.~1460--1461]{xu2025}.
+
+Beyond fixing a single model, some approaches combine several. ElZemity et al.\ orchestrate two SLMs for malware analysis: tools first collect evidence from the report, and Qwen3-4B then debates the answer with Foundation-Sec-8B, a model trained for cyber security, with both required to cite that evidence~\cite[pp.~9--10]{elzemity2026}. This raised the accuracy of Qwen3-4B from 16.58\% on its own to 35.30\%, above the 34.77\% of Gemini 3 Pro Preview used alone~\cite[p.~13]{elzemity2026}, and neither part was enough by itself, as removing the evidence collection lowered it to 24.13\% and removing the debate to 25.11\%~\cite[p.~17]{elzemity2026}. However, given the same pipeline, Gemini reached 38.22\%~\cite[p.~18]{elzemity2026}, so, as the authors put it, the SLMs ``substantially narrow, but do not eliminate'' the gap~\cite[p.~3]{elzemity2026}. This matches the view of Zhang et al.\ that SLMs should not be seen as replacements for LLMs, but as complementing them, with several SLMs, each specialised in one need, rather than one general-purpose LLM for everything~\cite[p.~36]{zhang2025}. Belcak et al.\ propose heterogeneous agentic systems, in which SLMs handle most calls and an LLM is only called ``selectively and sparingly''~\cite[p.~3]{belcak2025}. Since one model can call another as if it were a tool, an LLM can keep the main role of the agent, while SLMs carry out the tasks it delegates~\cite[p.~6]{belcak2025}. For MetaGPT, they estimate that specialised SLMs could take over about 60\% of its LLM calls, such as routine code and output that follows a template, while architectural reasoning, planning and debugging would at first stay with the LLM, although these figures are estimates and were not measured~\cite[p.~16]{belcak2025}. Ding et al.\ make this choice for each query with Hybrid LLM, where a router, a model of 300 million parameters, predicts whether the small model's answer will be as good as the large model's, with a quality level that can be adjusted to trade quality for cost~\cite[pp.~1, 6, 9]{ding2024}. Between Llama-2 13B and GPT-3.5, it sent 20\% of the queries to the small model with a quality drop of at most 1\%, and 40\% with a drop of at most 4\%~\cite[p.~10]{ding2024}, but when the small model was much weaker, sending 40\% of the queries to it lowered the quality by 10 to 14\%~\cite[p.~9]{ding2024}. However, these were general instructions from the MixInstruct dataset, not the steps of an agent, and quality was measured with the BART score, an automatic metric for generated text, rather than by checking whether the task was done correctly~\cite[pp.~5, 9]{ding2024}. Kavathekar et al.\ also suggest splitting large tasks across specialised SLMs, and running models on the device while sending complex queries to the cloud, but without testing either idea~\cite[p.~1124]{kavathekar2025}. Among the works reviewed, none has evaluated these combinations of models on QE tasks.
+
+\section{Summary and research gap}
+
+There is a clear pattern across the agentic systems presented: in most of them, something outside of the model guides and checks the work done by the agents. In some cases, this is done by running the tests and using their results, as in TestPilot and TestGen-LLM, and in others by deterministic tools, such as CodeQL in IRIS or traditional fault localisation techniques in FlexFL. There is also a clear gap in the works reviewed: each system covers only a single QE task, and in multi-agent frameworks such as MetaGPT and ChatDev, QE is not even the focus, but only a late step of development. Most of the systems reviewed also depend heavily on large models, which usually run in the cloud and therefore have the problems of latency, cost and privacy discussed in the previous section. FlexFL is the only QE system reviewed that was designed for small models, apart from the studies of SLMs themselves. These studies also show that small models only work well when the system around them is designed for them, whether through fine-tuning, checks on their output or orchestration. Without such a design, they fall behind larger models, and even with it, a large model given the same help can still do better~\cite[p.~18]{elzemity2026}. Combining several models therefore narrows the gap, but does not fully close it~\cite[p.~3]{elzemity2026}. Table~\ref{tab:sota-comparison} compares the works reviewed with the approach proposed in this work.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}p{\dimexpr 0.19\linewidth-2\tabcolsep\relax}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}p{\dimexpr 0.20\linewidth-2\tabcolsep\relax}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}}
+\hline
+\raggedright\hspace{0pt}\textbf{Work} & \raggedright\hspace{0pt}\textbf{Task} & \raggedright\hspace{0pt}\textbf{Small models} & \raggedright\hspace{0pt}\textbf{SLM and LLM combined} & \raggedright\hspace{0pt}\textbf{External checks} & \raggedright\hspace{0pt}\textbf{Multi-agent} \tabularnewline
+\hline
+\multicolumn{6}{l}{\textbf{Multi-agent SE frameworks}} \tabularnewline
+\raggedright\hspace{0pt}MetaGPT, ChatDev \cite{hong2024,qian2024} & \raggedright\hspace{0pt}Software development, with testing as a late phase & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}Code execution & \raggedright\hspace{0pt}Yes, fixed chain of roles \tabularnewline
+\multicolumn{6}{l}{\textbf{Agents for QE tasks}} \tabularnewline
+\raggedright\hspace{0pt}TestPilot \cite{schafer2024} & \raggedright\hspace{0pt}Test generation & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}Test execution & \raggedright\hspace{0pt}No \tabularnewline
+\raggedright\hspace{0pt}TestGen-LLM \cite{alshahwan2024} & \raggedright\hspace{0pt}Test improvement & \raggedright\hspace{0pt}Unknown (internal models) & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}Build, execution and coverage filters & \raggedright\hspace{0pt}No \tabularnewline
+\raggedright\hspace{0pt}IRIS \cite{li2025} & \raggedright\hspace{0pt}Vulnerability detection & \raggedright\hspace{0pt}Tested, with worse results & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}CodeQL & \raggedright\hspace{0pt}No \tabularnewline
+\raggedright\hspace{0pt}FlexFL \cite{xu2025} & \raggedright\hspace{0pt}Fault localisation & \raggedright\hspace{0pt}Yes & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}Fault localisation techniques & \raggedright\hspace{0pt}Two agents in sequence \tabularnewline
+\multicolumn{6}{l}{\textbf{Systems based on small models}} \tabularnewline
+\raggedright\hspace{0pt}ElZemity et al. \cite{elzemity2026} & \raggedright\hspace{0pt}Malware analysis & \raggedright\hspace{0pt}Yes & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}Tools collect evidence & \raggedright\hspace{0pt}Yes \tabularnewline
+\raggedright\hspace{0pt}Hybrid LLM \cite{ding2024} & \raggedright\hspace{0pt}General queries & \raggedright\hspace{0pt}Yes & \raggedright\hspace{0pt}Yes, routed per query & \raggedright\hspace{0pt}No & \raggedright\hspace{0pt}No \tabularnewline
+\raggedright\hspace{0pt}\textbf{This work} & \raggedright\hspace{0pt}Static analysis, vulnerability detection, test generation and accessibility checks & \raggedright\hspace{0pt}Yes, as workers & \raggedright\hspace{0pt}Yes, LLM orchestrator & \raggedright\hspace{0pt}Deterministic tools for each task (e.g., static analysers, test execution, axe-core) & \raggedright\hspace{0pt}Yes, orchestrator-workers \tabularnewline
+\hline
+\end{tabular}
+\caption{Comparison of the reviewed works with this work.}
+\label{tab:sota-comparison}
+\end{table}
+
+As Table~\ref{tab:sota-comparison} shows, none of the works reviewed covers several QE tasks in a single system, and none combines SLMs and an LLM for QE tasks: the systems that use small models either cover a single task, as FlexFL does, or are not applied to QE at all, as with ElZemity et al.\ and Hybrid LLM. This work aims to address that gap, by covering several QE tasks along the CI/CD pipeline, namely static analysis, vulnerability detection, test generation and accessibility checks. It will follow the orchestrator-workers pattern, with an LLM as the orchestrator that plans the work and SLM workers, run locally, that each handle one kind of task. Following the pattern seen throughout this chapter, the facts will be collected by deterministic tools for each task, the models will only judge what those tools cannot decide, and they will give their reasoning before their verdict~\cite[p.~4]{tam2024}. 
+
+\chapter{Proposed Approach}
+
+This chapter presents the solution that will be developed to meet the objectives of the project at hand. It introduces the architecture and execution flow diagrams, which give an overview of how the solution will work, and shows how the chosen design will answer the research questions defined in Chapter~\ref{chap:introduction}.
+
+\section{Architecture Overview}
+
+The proposed solution follows the architecture shown in Fig.~\ref{fig:architecture}. It shows an orchestrator-worker pattern~\cite{anthropic2025}, in which the coordinator, an LLM, has the job of planning the full run, deciding what is checked and how, before handing off the work to subagents that run on SLMs, each focused on one kind of check. These subagents are grouped into quality domains: link and accessibility analysis, which are already built, and static analysis, vulnerability detection and test generation, which are proposed. They can be paired with deterministic tools, which provide the facts of each check. It is then the role of the subagents to complement these findings, by checking what these traditional tools cannot decide. This division of work follows the one seen in IRIS and FlexFL~\cite{li2025,xu2025}, where the tool does the part that must be exact, and the model the part that needs judgement (Fig.~\ref{fig:tool-model-split}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figs/qe-architecture.pdf}
+  \caption{Architecture of the proposed solution. Dashed orange components are proposed; the others are already built.}
+  \label{fig:architecture}
+\end{figure}
+
+In the proposed design, a run starts in the CI/CD pipeline, which is also where it outputs its results: a check status and a report, based on all the checks that were made. The coordinator is based on an LLM, since its ability to take in a broader context, to process more information and to reason better are all needed to plan the run and decide what is checked~\cite[p.~36]{zhang2025}, in line with Belcak et al., for whom planning would at first stay with the LLM, while specialised SLMs take over the routine calls~\cite[p.~16]{belcak2025}. Such models are either proprietary or too large to run on the local machine, which is why this block runs as a cloud service. What is sent to it needs to be carefully analysed and limited, in order to reduce the information that goes to cloud services and, therefore, to limit the problems discussed in Chapter~\ref{chap:sota}: data privacy, latency and cost. The subagents, on the other hand, as well as the observability stack, all run locally, so their prompts and answers never leave the machine. Running locally comes at the cost of speed, as local inference can take over a minute per request~\cite[p.~1122]{kavathekar2025}, but it is the main focus of this dissertation, in line with its second objective, to develop local-first and hybrid strategies (Section~\ref{sec:objectives}).
+
+Fig. \ref{fig:architecture} has some major blocks, that are divided based on their behaviour and on what they bring to the system. These will be explained in more detail later, on Section \ref{sec:components}, but also here a brief introduction is provided:
+
+\begin{itemize}
+    \item \textbf{Executor}: it uses LangGraph to receive the plan from the Orchestrator and build the graph of execution, which defines the order on which each agent runs, based on the plan;
+    \item \textbf{Quality Domains}: they're subdivided onto the five Quality Engineering aspects that we intend to verify; each subagent here defined returns their findings as Typed Reports, using the local SLMs for inference;
+    \item \textbf{Report Module}: a subagent, also running with a SLM, which makes decisions needed after grabbing everything the other elements provided, as for instance he decision if a run failed or not, while the code itself gets the final results from this subagent and builds the report to be user-friendly and easy to read (HTML files);
+    \item \textbf{Configuration Management}: the block of the system which defines the context of the run to be made, the catalogue of the existent subagents, and also where the generated configuration file, after the Orchestrator plans the full run, lands;
+\end{itemize}
+
+\section{Components}
+\label{sec:components}
+
+\section{Technologies}
+
+\section{Work Plan}
+
+\chapter{Work Done}
+
+\section{Execution Flow}
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{bib/references}
+
+\end{document}

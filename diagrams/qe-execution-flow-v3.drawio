@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" agent="Claude">
   <diagram id="qe-exec-flow-v3" name="Execution Flow v3">
-    <mxGraphModel dx="1755" dy="915" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="2730" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="1755" dy="915" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="2480" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -34,231 +34,263 @@
         <mxCell id="lg_error" parent="1" style="rounded=0;fillColor=#f8dedd;strokeColor=#333333;strokeWidth=1;html=1;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=6;fontSize=11;fontColor=#555555;" value="error" vertex="1">
           <mxGeometry x="946" y="62" width="36" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="start" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1.5;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=14;fontColor=#1a1a1a;" value='&lt;b&gt;Run started by hand&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;fleet.py --site sites/&amp;lt;site&amp;gt;.yaml&lt;/span&gt;' vertex="1">
+        <mxCell id="start" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1.5;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=14;fontColor=#1a1a1a;" value="&lt;b&gt;Run started by hand&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;with the site's brief: sites/&amp;lt;site&amp;gt;.md&lt;/span&gt;" vertex="1">
           <mxGeometry x="555" y="110" width="50" height="50" as="geometry" />
         </mxCell>
         <mxCell id="s1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=none;strokeColor=#9a9a9a;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#555555;" value="1 · Prepare &amp;nbsp;·&amp;nbsp; code, on-premises" vertex="1">
-          <mxGeometry x="60" y="190" width="1040" height="390" as="geometry" />
+          <mxGeometry x="60" y="190" width="1040" height="310" as="geometry" />
         </mxCell>
-        <mxCell id="site_doc" parent="s1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#dbe8f4;strokeColor=#333333;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value='&lt;b style="font-size:12px"&gt;Site file&lt;/b&gt;&lt;br&gt;&lt;span style="color: rgb(85, 85, 85);"&gt;sites/&amp;lt;site&amp;gt;.yaml&lt;br&gt;site: URL, description, languages&lt;br&gt;checks · WCAG required / preferred&lt;br&gt;personas: id, who, priority&lt;br&gt;pages_per_area&lt;br&gt;fail_when · stop_at_first_fail&lt;/span&gt;' vertex="1">
-          <mxGeometry x="30" y="40" width="250" height="140" as="geometry" />
+        <mxCell id="site_doc" parent="s1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#dbe8f4;strokeColor=#333333;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Brief · Markdown&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;sites/&amp;lt;site&amp;gt;.md, in plain words:&lt;br&gt;site · goals · personas · what matters&lt;/span&gt;" vertex="1">
+          <mxGeometry x="30" y="26" width="250" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="load" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value='&lt;b style="font-size:14px"&gt;Load the inputs&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;checks the site file&lt;br&gt;reads config.yaml, agents/ and skills/&lt;/span&gt;' vertex="1">
-          <mxGeometry x="340" y="70" width="360" height="70" as="geometry" />
+        <mxCell id="load" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;Load the inputs&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;reads the brief and the agent catalogue&lt;/span&gt;" vertex="1">
+          <mxGeometry x="340" y="40" width="360" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="cfg_doc" parent="s1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#dbe8f4;strokeColor=#333333;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value='&lt;b style="font-size:12px"&gt;config.yaml · agents/ · skills/&lt;/b&gt;&lt;br&gt;&lt;span style="color: rgb(85, 85, 85);"&gt;models and limits&lt;br&gt;the agents, their skills and tools&lt;/span&gt;' vertex="1">
-          <mxGeometry x="760" y="60" width="250" height="90" as="geometry" />
+        <mxCell id="cfg_doc" parent="s1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#dbe8f4;strokeColor=#333333;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Agent catalogue&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;agents/ · skills/ · config.yaml&lt;/span&gt;" vertex="1">
+          <mxGeometry x="760" y="26" width="250" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="invalid_end" parent="s1" style="ellipse;html=1;aspect=fixed;fillColor=#f8dedd;strokeColor=#b85450;strokeWidth=4;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=13;fontColor=#b85450;" value="&lt;b&gt;Stopped&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;the site file's problems are listed&lt;/span&gt;" vertex="1">
-          <mxGeometry x="648" y="160" width="32" height="32" as="geometry" />
+        <mxCell id="invalid_end" parent="s1" style="ellipse;html=1;aspect=fixed;fillColor=#f8dedd;strokeColor=#b85450;strokeWidth=4;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=13;fontColor=#b85450;" value="&lt;b&gt;Stopped&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;the problems are listed&lt;/span&gt;" vertex="1">
+          <mxGeometry x="650" y="118" width="28" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="reuse" parent="s1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value='&lt;b&gt;Reuse an earlier plan?&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;--plan-from THREAD_ID&lt;/span&gt;' vertex="1">
-          <mxGeometry x="380" y="170" width="280" height="90" as="geometry" />
+        <mxCell id="reuse" parent="s1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Reuse a saved config and plan?&lt;/b&gt;" vertex="1">
+          <mxGeometry x="410" y="112" width="220" height="84" as="geometry" />
         </mxCell>
-        <mxCell id="crawl" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value='&lt;b style="font-size:14px"&gt;run_crawler&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;site URL → page list · Chromium&lt;br&gt;same host · robots.txt · ≤ 200 pages · reused for 24 h&lt;/span&gt;' vertex="1">
-          <mxGeometry x="340" y="295" width="360" height="70" as="geometry" />
+        <mxCell id="crawl" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;run_crawler&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;site URL → page list · Chromium&lt;/span&gt;" vertex="1">
+          <mxGeometry x="340" y="226" width="360" height="56" as="geometry" />
         </mxCell>
         <mxCell id="s2" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=none;strokeColor=#4f6bd8;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#3949ab;" value="2 · Orchestrator &amp;nbsp;·&amp;nbsp; Gemini 3.5 Flash-Lite, in the cloud" vertex="1">
-          <mxGeometry x="60" y="620" width="1040" height="420" as="geometry" />
+          <mxGeometry x="60" y="540" width="1040" height="716" as="geometry" />
         </mxCell>
-        <mxCell id="build_plan" parent="s2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e5e8fb;strokeColor=#3949ab;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:14px&quot;&gt;build_plan&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;areas, and the pages to check in each&lt;br&gt;persona → area matrix: critical or not, and why&lt;br&gt;added personas · areas left out&lt;br&gt;hand-offs: each agent's pages, in run order,&lt;br&gt;and the pages it skips, with why&lt;br&gt;open_pages tool: reads a few pages&lt;/span&gt;" vertex="1">
-          <mxGeometry x="310" y="40" width="420" height="130" as="geometry" />
+        <mxCell id="ph_disc" parent="s2" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#fafbff;strokeColor=#9fa8da;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=13;fontColor=#3949ab;" value="Discovery" vertex="1">
+          <mxGeometry x="50" y="40" width="720" height="300" as="geometry" />
         </mxCell>
-        <mxCell id="coord_err" parent="s2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8dedd;strokeColor=#333333;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value='&lt;b style="font-size:14px"&gt;Error handler&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;timeout, quota (429),&lt;br&gt;unavailable (503),&lt;br&gt;after N retries&lt;/span&gt;' vertex="1">
-          <mxGeometry x="780" y="65" width="200" height="80" as="geometry" />
+        <mxCell id="ph_map" parent="s2" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#fafbff;strokeColor=#9fa8da;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=13;fontColor=#3949ab;" value="Mapping &amp;nbsp;·&amp;nbsp; traceability matrix" vertex="1">
+          <mxGeometry x="50" y="360" width="720" height="336" as="geometry" />
         </mxCell>
-        <mxCell id="plan_ok" parent="s2" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Plan passes the code checks?&lt;/b&gt;" vertex="1">
-          <mxGeometry x="370" y="200" width="300" height="100" as="geometry" />
+        <mxCell id="discover" parent="ph_disc" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e5e8fb;strokeColor=#3949ab;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;Discover the site&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;reads the brief and some pages · divides the site into areas&lt;/span&gt;" vertex="1">
+          <mxGeometry x="290" y="36" width="360" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="siteplan" parent="s2" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#ffffff;strokeColor=#3949ab;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value='&lt;b style="font-size:12px"&gt;SitePlan&lt;/b&gt;&lt;br&gt;&lt;span style="color: rgb(85, 85, 85);"&gt;areas · matrix · added personas · left out&lt;br&gt;hand-offs: who checks which pages, in order&lt;/span&gt;' vertex="1">
-          <mxGeometry x="360" y="328" width="320" height="80" as="geometry" />
+        <mxCell id="disc_ok" parent="ph_disc" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Site map passes the code checks?&lt;/b&gt;" vertex="1">
+          <mxGeometry x="345" y="118" width="250" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="sitemap" parent="ph_disc" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#ffffff;strokeColor=#3949ab;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Site map&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;areas · their pages&lt;/span&gt;" vertex="1">
+          <mxGeometry x="340" y="228" width="260" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="build_plan" parent="ph_map" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e5e8fb;strokeColor=#3949ab;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;Map personas to use cases&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;personas → use cases → areas, critical or not&lt;br&gt;fail rules · pages to check · hand-offs&lt;/span&gt;" vertex="1">
+          <mxGeometry x="290" y="36" width="360" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="coord_err" parent="s2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8dedd;strokeColor=#333333;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;Error handler&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;timeout · quota · unavailable&lt;/span&gt;" vertex="1">
+          <mxGeometry x="800" y="300" width="190" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="plan_ok" parent="ph_map" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Passes the schema and code checks?&lt;/b&gt;" vertex="1">
+          <mxGeometry x="345" y="132" width="250" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="siteplan" parent="ph_map" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.14;fillColor=#ffffff;strokeColor=#3949ab;strokeWidth=1;fontSize=11;fontColor=#1a1a1a;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Generated config · YAML&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;traceability matrix · personas · fail rules&lt;br&gt;plan: pages to check · hand-offs&lt;br&gt;saved for later runs&lt;/span&gt;" vertex="1">
+          <mxGeometry x="310" y="242" width="320" height="74" as="geometry" />
         </mxCell>
         <mxCell id="noplan_evt" parent="1" style="ellipse;shape=doubleEllipse;html=1;aspect=fixed;fillColor=#f8dedd;strokeColor=#b85450;strokeWidth=1.3;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=8;fontSize=11;fontStyle=1;fontColor=#b85450;" value="ERROR&lt;br&gt;no page or no plan" vertex="1">
-          <mxGeometry x="1108" y="1044" width="32" height="32" as="geometry" />
+          <mxGeometry x="1108" y="1262" width="32" height="32" as="geometry" />
         </mxCell>
         <mxCell id="s3" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=none;strokeColor=#9a9a9a;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#555555;" value="3 · Executor &amp;nbsp;·&amp;nbsp; LangGraph, on-premises" vertex="1">
-          <mxGeometry x="60" y="1080" width="1040" height="880" as="geometry" />
+          <mxGeometry x="60" y="1300.0" width="1040" height="600" as="geometry" />
         </mxCell>
-        <mxCell id="s3_note" parent="s3" style="text;html=1;align=right;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontStyle=2;fontColor=#666666;spacing=0;" value="a checkpoint after every step (SQLite): --resume continues a stopped run" vertex="1">
-          <mxGeometry x="500" y="4" width="520" height="22" as="geometry" />
+        <mxCell id="s3_note" parent="s3" style="text;html=1;align=right;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontStyle=2;fontColor=#666666;spacing=0;" value="LangGraph runs every step, crawl to report, with a checkpoint after each" vertex="1">
+          <mxGeometry x="400" y="4" width="620" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="next_turn" parent="s3" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Next hand-off?&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;one turn per agent,&lt;br&gt;in the plan's order&lt;/span&gt;" vertex="1">
-          <mxGeometry x="360" y="45" width="320" height="120" as="geometry" />
+        <mxCell id="next_turn" parent="s3" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=1;fontSize=13;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Next hand-off?&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;in the plan's order&lt;/span&gt;" vertex="1">
+          <mxGeometry x="390" y="40" width="260" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="turn" parent="s3" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f6fbf5;strokeColor=#4d8a3d;strokeWidth=1.5;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#2f6b2a;" value="An agent's turn &amp;nbsp;·&amp;nbsp; a sub-agent on the local SLM (Ollama)" vertex="1">
-          <mxGeometry x="30" y="200" width="980" height="650" as="geometry" />
+        <mxCell id="turn" parent="s3" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f6fbf5;strokeColor=#4d8a3d;strokeWidth=1.5;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#2f6b2a;" value="An agent's turn &amp;nbsp;·&amp;nbsp; local SLM (Ollama)&lt;br&gt;&lt;span style=&quot;font-weight: normal; font-size: 12px;&quot;&gt;link, link-purpose, page or image agent&lt;/span&gt;" vertex="1">
+          <mxGeometry x="30" y="160" width="980" height="410" as="geometry" />
         </mxCell>
-        <mxCell id="tool_call" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:14px&quot;&gt;The agent calls its tool on its pages&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;link-agent: link checker, then rates each problem's impact&lt;br&gt;page-agent: axe-core, at the site file's WCAG levels&lt;br&gt;the tool's findings are facts: no model judges them&lt;br&gt;an agent with no tool goes straight to its items&lt;/span&gt;" vertex="1">
-          <mxGeometry x="300" y="50" width="380" height="105" as="geometry" />
+        <mxCell id="tool_call" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;The agent calls its tool&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;link checker · axe-core: facts, not judged&lt;/span&gt;" vertex="1">
+          <mxGeometry x="310" y="48" width="360" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="gate1" parent="turn" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fdf6dd;strokeColor=#333333;strokeWidth=2;fontSize=15;fontColor=#1a1a1a;spacing=2;" value='&lt;b&gt;Stop at first fail?&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;stop_at_first_fail on, and a&lt;br&gt;tool finding matches fail_when&lt;/span&gt;' vertex="1">
-          <mxGeometry x="330" y="185" width="320" height="120" as="geometry" />
+        <mxCell id="gate1" parent="turn" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fdf6dd;strokeColor=#333333;strokeWidth=2;fontSize=15;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Stop at first fail?&lt;/b&gt;" vertex="1">
+          <mxGeometry x="340" y="130" width="300" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="split" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value='&lt;b style="font-size:14px"&gt;split_into_parts&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;parts of ≤ 10 items · an item shown alike&lt;br&gt;on several pages is asked once&lt;/span&gt;' vertex="1">
-          <mxGeometry x="300" y="340" width="380" height="70" as="geometry" />
+        <mxCell id="split" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;split_into_parts&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;parts of ≤ 10 items&lt;/span&gt;" vertex="1">
+          <mxGeometry x="310" y="246" width="360" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="judge" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:14px&quot;&gt;The agent judges its items&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;one part at a time · its tools list the items&lt;br&gt;each answer: reason first, then pass / fail / unsure&lt;br&gt;a fail adds its impact and a fix&lt;br&gt;the code checks the answers, sends back what's missing&lt;br&gt;answers are final: no model reviews them&lt;/span&gt;" vertex="1">
-          <mxGeometry x="300" y="445" width="380" height="125" as="geometry" />
-        </mxCell>
-        <mxCell id="agents_title" parent="turn" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#2f6b2a;spacing=0;" value="The four agents and their skills" vertex="1">
-          <mxGeometry x="710" y="275" width="250" height="20" as="geometry" />
-        </mxCell>
-        <mxCell id="card_link" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1;fontSize=12;fontColor=#1a1a1a;spacing=4;align=left;spacingLeft=8;" value="&lt;b style=&quot;font-size:12px&quot;&gt;link-agent&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;skill: destination · tool: link checker&lt;br&gt;+ impact skill for the checker's problems&lt;/span&gt;" vertex="1">
-          <mxGeometry x="710" y="300" width="250" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="card_purpose" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1;fontSize=12;fontColor=#1a1a1a;spacing=4;align=left;spacingLeft=8;" value='&lt;b style="font-size:12px"&gt;link-purpose-agent&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;skill: link-purpose&lt;/span&gt;' vertex="1">
-          <mxGeometry x="710" y="370" width="250" height="44" as="geometry" />
-        </mxCell>
-        <mxCell id="card_page" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1;fontSize=12;fontColor=#1a1a1a;spacing=4;align=left;spacingLeft=8;" value='&lt;b style="font-size:12px"&gt;page-agent&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;skills: heading, page-title, page-language&lt;br&gt;tool: axe-core&lt;/span&gt;' vertex="1">
-          <mxGeometry x="710" y="424" width="250" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="card_image" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1;fontSize=12;fontColor=#1a1a1a;spacing=4;align=left;spacingLeft=8;" value='&lt;b style="font-size:12px"&gt;image-agent&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;skill: alt-text&lt;/span&gt;' vertex="1">
-          <mxGeometry x="710" y="494" width="250" height="44" as="geometry" />
-        </mxCell>
-        <mxCell id="agent_err" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8dedd;strokeColor=#333333;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Model can't be reached&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;Ollama down: retried 3 times, then the run&lt;br&gt;stops · --resume goes on&lt;br&gt;a timeout only fails that part&lt;/span&gt;" vertex="1">
-          <mxGeometry x="20" y="560" width="260" height="74" as="geometry" />
+        <mxCell id="judge" parent="turn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;The agent judges its items&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;reason first, then pass / fail / unsure&lt;/span&gt;" vertex="1">
+          <mxGeometry x="310" y="324" width="360" height="60" as="geometry" />
         </mxCell>
         <mxCell id="s4" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=none;strokeColor=#9a9a9a;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#555555;" value="4 · Result and report" vertex="1">
-          <mxGeometry x="60" y="2000" width="1040" height="445" as="geometry" />
+          <mxGeometry x="60" y="1940.0" width="1040" height="270" as="geometry" />
         </mxCell>
-        <mxCell id="build_report" parent="s4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:14px&quot;&gt;build_report&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;merges the tools' facts and the agents' answers&lt;br&gt;areas left out, pages skipped, and why&lt;/span&gt;" vertex="1">
-          <mxGeometry x="320" y="35" width="400" height="85" as="geometry" />
+        <mxCell id="build_report" parent="s4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#666666;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;build_report&lt;/b&gt;&lt;span style=&quot;font-size:15px&quot;&gt; · code&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;report.json · report.html&lt;/span&gt;" vertex="1">
+          <mxGeometry x="320" y="186" width="400" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="gate2" parent="s4" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fdf6dd;strokeColor=#333333;strokeWidth=2;fontSize=15;fontColor=#1a1a1a;spacing=2;" value="&lt;b&gt;Decide the result&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;by the site file's fail_when rules&lt;br&gt;and the plan's critical areas&lt;/span&gt;" vertex="1">
-          <mxGeometry x="330" y="150" width="380" height="140" as="geometry" />
+        <mxCell id="report_agent" parent="s4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value="&lt;b style=&quot;font-size:15px&quot;&gt;Report agent&lt;/b&gt;&lt;span style=&quot;font-size:15px&quot;&gt; · local SLM&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;reads every agent's results&lt;br&gt;decides PASS / WARNING / FAIL by the config's fail rules&lt;br&gt;writes the summary and the shared causes&lt;/span&gt;" vertex="1">
+          <mxGeometry x="320" y="40" width="400" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="gate2_note" parent="s4" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;fontColor=#555555;spacing=0;" value="&lt;i&gt;A problem fails the run if it matches a fail_when rule:&lt;br&gt;· this impact or worse&lt;br&gt;· found by a tool or by a model&lt;br&gt;· in an area critical for a persona of that priority&lt;br&gt;and it isn't only at the preferred WCAG level.&lt;br&gt;Needs review never counts.&lt;/i&gt;" vertex="1">
-          <mxGeometry x="745" y="165" width="280" height="110" as="geometry" />
-        </mxCell>
-        <mxCell id="report_agent" parent="s4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f3e7;strokeColor=#4d8a3d;strokeWidth=1.5;fontSize=14;fontColor=#1a1a1a;spacing=4;" value='&lt;b style="font-size:14px"&gt;write_summary · report agent&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;adds to the report a short summary of the run,&lt;br&gt;and the groups of problems that share one cause&lt;br&gt;changes no problem, nor the result&lt;br&gt;skipped with no problems or no plan&lt;/span&gt;' vertex="1">
-          <mxGeometry x="320" y="322" width="400" height="100" as="geometry" />
-        </mxCell>
-        <mxCell id="end" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#333333;strokeWidth=4;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=14;fontColor=#1a1a1a;" value='&lt;b&gt;End&lt;/b&gt; · PASS / WARNING / FAIL / ERROR&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;printed and in the report&lt;/span&gt;' vertex="1">
-          <mxGeometry x="555" y="2475" width="50" height="50" as="geometry" />
+        <mxCell id="end" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#333333;strokeWidth=4;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;fontSize=14;fontColor=#1a1a1a;" value="&lt;b&gt;End&lt;/b&gt; · PASS / WARNING / FAIL / ERROR&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;printed and in the report&lt;/span&gt;" vertex="1">
+          <mxGeometry x="555" y="2240.0" width="50" height="50" as="geometry" />
         </mxCell>
         <mxCell id="s5" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=none;strokeColor=#9a9a9a;strokeWidth=1;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;fontColor=#555555;" value="Observability &amp;amp; offline evaluation &amp;nbsp;·&amp;nbsp; non-blocking" vertex="1">
-          <mxGeometry x="60" y="2560" width="1040" height="140" as="geometry" />
+          <mxGeometry x="60" y="2330.0" width="1040" height="116" as="geometry" />
         </mxCell>
-        <mxCell id="langfuse" parent="s5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;dashed=1;dashPattern=4 3;" value='&lt;b style="font-size:13px"&gt;Langfuse&lt;/b&gt;&lt;br&gt;&lt;span style="font-size: 11px; color: rgb(85, 85, 85);"&gt;self-hosted OTel · every model call traced&lt;/span&gt;' vertex="1">
-          <mxGeometry x="70" y="45" width="400" height="70" as="geometry" />
+        <mxCell id="langfuse" parent="s5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;dashed=1;dashPattern=4 3;" value="&lt;b style=&quot;font-size:14px&quot;&gt;Langfuse&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;every model call traced&lt;/span&gt;" vertex="1">
+          <mxGeometry x="70" y="40" width="400" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="score" parent="s5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;dashed=1;dashPattern=4 3;" value="&lt;b style=&quot;font-size:13px&quot;&gt;score.py&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 11px; color: rgb(85, 85, 85);&quot;&gt;offline, outside the run · scores saved runs against the test site's answer key&lt;/span&gt;" vertex="1">
-          <mxGeometry x="570" y="45" width="400" height="70" as="geometry" />
+        <mxCell id="score" parent="s5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;strokeWidth=1;fontSize=14;fontColor=#1a1a1a;spacing=4;dashed=1;dashPattern=4 3;" value="&lt;b style=&quot;font-size:14px&quot;&gt;score.py&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(85, 85, 85);&quot;&gt;scores saved runs against the answer key&lt;/span&gt;" vertex="1">
+          <mxGeometry x="570" y="40" width="400" height="52" as="geometry" />
         </mxCell>
         <mxCell id="e_start" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="start" target="load">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_site" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=1.1;dashed=1;dashPattern=5 4;endArrow=open;endSize=7;fontSize=11;fontColor=#4a6fa5;exitX=1;exitY=0.464;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="" edge="1" source="site_doc" target="load">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_cfg" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=1.1;dashed=1;dashPattern=5 4;endArrow=open;endSize=7;fontSize=11;fontColor=#4a6fa5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="" edge="1" source="cfg_doc" target="load">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_invalid" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="invalid" edge="1" source="load" target="invalid_end">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_valid" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="valid" edge="1" source="load" target="reuse">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_reuse_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="No" edge="1" source="reuse" target="crawl">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_reuse_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="Yes · crawl and plan&lt;br&gt;from the checkpoints" edge="1" source="reuse" target="siteplan">
-          <mxGeometry relative="1" x="-0.78" as="geometry">
+        <mxCell id="e_reuse_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="Yes · saved config&lt;br&gt;and plan" edge="1" source="reuse" target="siteplan">
+          <mxGeometry relative="1" x="-0.82" as="geometry">
             <Array as="points">
-              <mxPoint x="85" y="405" />
-              <mxPoint x="85" y="988" />
+              <mxPoint x="85" y="344" />
+              <mxPoint x="85" y="1179" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_crawl_plan" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="site file + page list + agents and skills" edge="1" source="crawl" target="build_plan">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        <mxCell id="e_crawl_plan" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="brief + page list" edge="1" source="crawl" target="discover">
+          <mxGeometry relative="1" as="geometry" x="-0.33" />
         </mxCell>
         <mxCell id="e_nopage" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="no page found" edge="1" source="crawl" target="noplan_evt">
           <mxGeometry relative="1" x="-0.55" as="geometry">
             <Array as="points">
-              <mxPoint x="1124" y="520" />
+              <mxPoint x="1124" y="444" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_plan_err" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="" edge="1" source="build_plan" target="coord_err">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        <mxCell id="e_plan_err" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" value="" edge="1" source="build_plan" target="coord_err">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="955" y="973" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_disc_err" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="discover" target="coord_err">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="955" y="646" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="e_coord_err" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="coord_err" target="noplan_evt">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1124" y="725" />
+              <mxPoint x="1124" y="870" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_plan_check" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="build_plan" target="plan_ok">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_plan_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="No · problems&lt;br&gt;sent back, ≤ 2×" edge="1" source="plan_ok" target="build_plan">
+        <mxCell id="e_disc_check" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="discover" target="disc_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_map_in" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="site map + brief + agent catalogue" edge="1" source="sitemap" target="build_plan">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_plan_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="No · sent back,&lt;br&gt;≤ 2×" edge="1" source="plan_ok" target="build_plan">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="330" y="870" />
-              <mxPoint x="330" y="725" />
+              <mxPoint x="370" y="1074" />
+              <mxPoint x="370" y="973" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_disc_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="No · sent back,&lt;br&gt;≤ 2×" edge="1" source="disc_ok" target="discover">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="370" y="740" />
+              <mxPoint x="370" y="646" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_plan_fix" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="after 2 send-backs:&lt;br&gt;repaired by code" edge="1" source="plan_ok" target="siteplan">
+          <mxGeometry relative="1" as="geometry" x="0.18">
+            <Array as="points">
+              <mxPoint x="790" y="1074" />
+              <mxPoint x="790" y="1179" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_disc_fix" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="after 2 send-backs:&lt;br&gt;repaired by code" edge="1" source="disc_ok" target="sitemap">
+          <mxGeometry relative="1" as="geometry" x="0.06">
+            <Array as="points">
+              <mxPoint x="790" y="740" />
+              <mxPoint x="790" y="834" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_plan_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="Yes" edge="1" source="plan_ok" target="siteplan">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_noplan" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.706;entryDx=0;entryDy=0;" value="" edge="1" source="noplan_evt" target="build_report">
+        <mxCell id="e_disc_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="Yes" edge="1" source="disc_ok" target="sitemap">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_noplan" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#b85450;fontSize=11;fontColor=#b85450;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="" edge="1" source="noplan_evt" target="build_report">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1124" y="2095" />
+              <mxPoint x="1124" y="2155" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_plan_turn" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="hand-offs" edge="1" source="siteplan" target="next_turn">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_turn_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="Yes" edge="1" source="next_turn" target="tool_call">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" x="-0.5" />
         </mxCell>
-        <mxCell id="e_turn_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.294;entryDx=0;entryDy=0;" value="No · every turn done" edge="1" source="next_turn" target="build_report">
+        <mxCell id="e_turn_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="No · every turn done" edge="1" source="next_turn" target="report_agent">
           <mxGeometry relative="1" x="-0.83" as="geometry">
             <Array as="points">
-              <mxPoint x="1085" y="1185" />
-              <mxPoint x="1085" y="2060" />
+              <mxPoint x="1085" y="1385" />
+              <mxPoint x="1085" y="2028" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_tool_gate" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="tool_call" target="gate1">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_g1_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.294;entryDx=0;entryDy=0;" value="Yes · stop here:&lt;br&gt;the rest isn't checked" edge="1" source="gate1" target="build_report">
+        <mxCell id="e_g1_yes" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="Yes · stop here:&lt;br&gt;the rest isn't checked" edge="1" source="gate1" target="report_agent">
           <mxGeometry relative="1" x="-0.72" as="geometry">
             <Array as="points">
-              <mxPoint x="1085" y="1525" />
-              <mxPoint x="1085" y="2060" />
+              <mxPoint x="1085" y="1635" />
+              <mxPoint x="1085" y="2028" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_g1_no" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="No" edge="1" source="gate1" target="split">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_split_judge" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="split" target="judge">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_agent_report" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="result · summary · shared causes" edge="1" source="report_agent" target="build_report">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_next" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="next turn" edge="1" source="judge" target="next_turn">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="230" y="1787.5" />
-              <mxPoint x="230" y="1185" />
+              <mxPoint x="230" y="1814" />
+              <mxPoint x="230" y="1385" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_report_gate" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="build_report" target="gate2">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
-        </mxCell>
-        <mxCell id="e_gate_agent" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="report.json · report.html saved" edge="1" source="gate2" target="report_agent">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
-        </mxCell>
-        <mxCell id="e_agent_end" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="report_agent" target="end">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        <mxCell id="e_agent_end" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;strokeWidth=1.3;endArrow=block;endFill=1;endSize=5;strokeColor=#555555;fontSize=12;fontColor=#333333;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="" edge="1" source="build_report" target="end">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
