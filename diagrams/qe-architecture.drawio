@@ -28,7 +28,7 @@
         <mxCell id="langfuse" parent="obs" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;fillColor=#F2F2F2;strokeColor=#333333;fontSize=16;fontColor=#1A1A1A;" value="&lt;b&gt;Langfuse&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 14px;&quot; color=&quot;#555555&quot;&gt;traces · latency&lt;/font&gt;" vertex="1">
           <mxGeometry height="100" width="180" x="20" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="deepeval" parent="obs" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;fillColor=#F2F2F2;strokeColor=#333333;fontSize=16;fontColor=#1A1A1A;" value="&lt;b&gt;Offline evals&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 13px;&quot; color=&quot;#555555&quot;&gt;score.py · answer key&lt;/font&gt;" vertex="1">
+        <mxCell id="deepeval" parent="obs" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;fillColor=#F2F2F2;strokeColor=#D6862D;fontSize=16;fontColor=#1A1A1A;dashed=1;dashPattern=6 4;strokeWidth=1.5;" value="&lt;b&gt;DeepEval&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 14px;&quot; color=&quot;#555555&quot;&gt;offline evals&lt;/font&gt;" vertex="1">
           <mxGeometry height="100" width="155" x="215" y="40" as="geometry" />
         </mxCell>
         <mxCell id="legend" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#FFFFFF;strokeColor=#8C8C8C;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=2;fontStyle=1;fontSize=14;fontColor=#333333;" value="Legend" vertex="1">
