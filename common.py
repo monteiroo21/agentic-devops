@@ -1,4 +1,5 @@
 import argparse
+import os
 import re
 import time
 from collections import Counter
@@ -11,15 +12,15 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, model_validator
 from chat_backends import make_model
-import logfire
+from langfuse import get_client
+from pydantic_ai import Agent
 
 load_dotenv()
 
-def trace_to_logfire():
-    # the analyzers' model calls and HTTP requests, sent to Logfire when a token is set; the crawler doesn't call this
-    logfire.configure(send_to_logfire="if-token-present")
-    logfire.instrument_pydantic_ai()
-    logfire.instrument_httpx()
+def start_tracing():
+    if os.getenv("LANGFUSE_PUBLIC_KEY"):
+        get_client()
+        Agent.instrument_all()
 
 CONFIG_PATH = Path(__file__).parent / "config.yaml"
 
@@ -94,20 +95,25 @@ class OrchestratorConfig(Section):
     max_missing_listed: int  # how many of the pages and items still to do a rejected report lists
 
 class FleetConfig(Section):
-    folder: Path  # coordinator.md, the orchestrator's prompt, and <agent>.md, each agent's definition
+    folder: Path  # coordinator.md and report.md, their prompts, and <agent>.md, each agent's definition
     skills: Path  # <agent>/<skill>/SKILL.md, each agent's skills
-    agents: list[str]  # the agents the orchestrator can use, by file name, in the order its prompt lists them
-    max_requests: int  # the orchestrator's model calls in a run
-    pages_per_call: int  # the most pages run_static_check takes at once
-    tasks_per_call: int  # the most tasks delegate takes at once
+    prompts: Path  # the prompts of the agents' short steps, like calling a static check's tool
+    agents: list[str]  # the agents the coordinator can plan, by file name, in the order its prompt lists them
+    max_requests: int  # the coordinator's model calls for its plan
+    open_pages_per_call: int  # the most pages the orchestrator's open_pages reads at once
+    open_page_words: int  # how many words of each page's text open_pages returns
+    static_check_requests: int  # the model calls an agent gets to call its static check's tool
+    parallel_tasks: int  # agent tasks run at once; above 1, what pages share is judged on each of them
+    checkpoints: Path  # the SQLite file the executor saves its checkpoints in
+    model_attempts: int  # tries of a part whose model's server can't be reached, before the run stops
+    model_retry_wait_s: float  # the wait before the second try, doubled before each later one
     batch_size: int  # the most links, images or axe-core items one agent run checks; a task with more has more runs
     max_output_tokens: int  # --max-output-tokens' default: the most tokens an agent may write per turn, thinking included
     timeout_s: float  # how long an agent's request may take before it is dropped; the run then fails, it isn't resent
     page_text_words: int  # how many words of the page's text get_text_sample returns per call
     section_words: int  # how many words of the text under each heading get_headings returns
     part_words: int  # how many words of each passage with a lang of its own get_page_meta returns
-    max_reason_chars: int  # how much of an agent's reason delegate shows the orchestrator
-    max_missing_listed: int  # how many agents and static checks still to run a rejected report lists
+    report_text_chars: int  # the longest text, like an element's HTML, in the report agent's list of problems
 
 class CrawlConfig(Section):
     folder: Path
@@ -145,6 +151,7 @@ def load_config(path=CONFIG_PATH):
     config.orchestrator.prompts = path.parent / config.orchestrator.prompts
     config.fleet.folder = path.parent / config.fleet.folder
     config.fleet.skills = path.parent / config.fleet.skills
+    config.fleet.prompts = path.parent / config.fleet.prompts
     config.crawl.folder = path.parent / config.crawl.folder
     return config
 

@@ -10,19 +10,20 @@ tools: [list_links, get_link_context]
 
 ### When to look closer
 
-list_links gives each link's text, and its aria_label if it has one. A link whose text or aria_label names where it
-goes passes on its own, without its context. Call get_link_context for the others: links whose text is vague, like
-"read more", "here" or "details", links with no text, and links that share their text with another link that has a
-different URL. It returns the link's text and aria_label again, with its title, the text around it (context) and
-the heading of its section.
+list_links gives each link's text, its aria_label if it has one, the alt of its image if it has no text but an image
+(image_alt), and the ids of the other links with the same text that lead somewhere else (same_text_as). A link whose
+text, aria_label or image_alt names where it goes passes on its own, without its context. Call get_link_context for
+the others: links whose text is vague, like "read more", "here" or "details", links with no text and no image_alt,
+and links with a same_text_as, together with the links it lists. It returns the link's text, aria_label and image_alt
+again, with its title, the text around it (context) and the heading of its section.
 
 ### How to judge
 
 Can a user tell where each link goes?
 A link's text is everything inside it, so a link around a card can include a name and a price. If the link has an
 aria_label, screen readers read it instead of the text, so judge the aria_label: one that says nothing, like "link"
-or "click", fails even when the visible text is clear. The title only counts when the link has no text and no
-aria_label.
+or "click", fails even when the visible text is clear. The title only counts when the link has no text, no
+aria_label and no image_alt.
 
 Most links are clear from their own text alone, like a menu link that names a section or a link that names a topic:
 those pass, whatever the text around them is about. Only when the text alone is vague, like "click here", "read
@@ -30,17 +31,14 @@ more" or "details", do its context and heading matter. The context is the senten
 cell the link is in, and the heading is the heading of its section. A vague link passes if they say where it goes,
 and fails if they don't.
 
-A link with no text may hold only an image, and then its name is the image's alt, which isn't part of the link's
-text. Judge it by that alt if you have it, and if you don't, it can't be decided.
+A link with no text may hold only an image, and then its name is the image's alt, its image_alt: judge it by that.
 
-Judge only whether a user can tell where the link goes, from what they can see or hear before following it. Don't
-judge whether the topic is explained there, or what happens after the click: whether the page works, where its
-redirects end and whether it matches the text are other skills' jobs. So a link's status, error, redirects and
-final_url never make it fail here, and its URL only shows which links with the same text lead to different places.
+Judge only whether a user can tell where the link goes, from what they can see or hear before following it, not what
+happens after the click.
 
-Also look out for links with the same text that lead to different URLs. A user can't see the URLs before following
-the links. They fail if their context and headings don't tell them apart, and pass if each one's context or heading
-says which is which.
+A link with a same_text_as shares its text with links that lead somewhere else, and a user can't see where before
+following them. They fail if their context and headings don't tell them apart, and pass if each one's context or
+heading says which is which.
 
 ### Impact
 

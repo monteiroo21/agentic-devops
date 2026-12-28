@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from playwright.async_api import TimeoutError as PlaywrightTimeout, async_playwright
+from playwright.sync_api import sync_playwright
 from pydantic_ai.toolsets import WrapperToolset
 from pydantic_ai_harness.playwright import PlaywrightBrowserSession
 from common import CONFIG
@@ -65,6 +66,30 @@ class ActionLog(WrapperToolset):
                                 if key not in ("selector", "timeout_ms"))
             self.on_action(" ".join(part for part in (name, target, details and f"({details})") if part))
         return result
+
+def first_line(error):
+    message = str(error)
+    return message.splitlines()[0] if message else type(error).__name__
+
+def render(context, url, timeout_s):
+    page = context.new_page()
+    try:
+        try:
+            page.goto(url, wait_until="networkidle", timeout=timeout_s * 1000)
+        except PlaywrightTimeout:
+            if page.url == "about:blank":
+                raise
+        return page.url, page.content()
+    finally:
+        page.close()
+
+def render_once(url, timeout_s, user_agent):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            return render(browser.new_context(user_agent=user_agent), url, timeout_s)
+        finally:
+            browser.close()
 
 async def visit(url, key, collect):
     result = {"url": url, "final_url": None, "status": None, "error": None, key: None}

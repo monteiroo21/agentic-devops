@@ -11,7 +11,8 @@ from common import (CONFIG, VERDICT_SEVERITY, AgentReport, Note, WorkflowReport,
                     read_prompt, skill_body, split_backed, with_ids, without)
 from tools.axe import axe_for_model, axe_on, axe_selector, check_messages, run_axe, wcag_number, wcag_tags
 from tools.browser import ActionLog, GuardedSession, settle
-from tools.page_content import FLEET_IMAGE_FIELDS, content_for_model, content_on, get_page_content, item_for_model
+from tools.page_content import (FLEET_IMAGE_FIELDS, FLEET_LINK_FIELDS, RATING_LINK_FIELDS, content_for_model,
+                                content_on, get_page_content, item_for_model)
 
 ACCESSIBILITY = CONFIG.accessibility
 BROWSER = CONFIG.browser
@@ -287,7 +288,9 @@ def link_purpose_questions(content):
     # no destinations here: whether a link leads where it says is the link checker's job
     return [
         ("link-purpose", "Each id is a link.", [
-            (element_id, item_for_model(without(link, "selector", "href"), "text"), {"selector": link["selector"]})
+            (element_id, item_for_model(without(link, "selector", "href", *FLEET_LINK_FIELDS, *RATING_LINK_FIELDS),
+                                        "text"),
+             {"selector": link["selector"]})
             for element_id, link in with_ids(content["links"], "link")], {}),
         ("link-purpose", "Each id is a group of links with the same text that lead to different places.", [
             (element_id, group_for_model(group), {"selector": ", ".join(link["selector"] for link in group)})
@@ -334,6 +337,13 @@ QUESTIONS = {"axe-violations": axe_violation_questions, "axe-needs-review": axe_
              "alt-text": alt_text_questions, "link-purpose": link_purpose_questions,
              "page-title": page_title_questions, "page-language": page_language_questions,
              "heading": heading_questions}
+
+def undecided_findings(axe):
+    return [Finding(rule=rule["id"], severity="needs-review", wcag=wcag_tags(rule), selector=axe_selector(node),
+                    source="axe", html=node["html"][:ACCESSIBILITY.max_html_chars], summary=node.get("failureSummary"),
+                    help=rule["help"], help_url=rule.get("helpUrl"),
+                    note="axe-core couldn't decide it, so it needs checking by hand")
+            for rule in axe["incomplete"] for node in rule["nodes"]]
 
 def build_findings(axe, elements, answers, omitted):
     findings, verdicts = [], []
@@ -481,7 +491,7 @@ class AccessibilityAnalyzer(Analyzer):
         Args:
             url: The URL of the web page to check. Leave it out to check the page as it is now.
         """
-        result = await self.check_page(url, "axe", axe_on)
+        result = await self.check_page(url, "axe", lambda page: axe_on(page, getattr(self.args, "axe_tags", None)))
         if result["axe"] is not None:
             self.axe = result["axe"]
         return axe_for_model(result)
@@ -542,12 +552,15 @@ class AccessibilityAnalyzer(Analyzer):
     # Workflow
 
     def collect(self):
-        axe_result = asyncio.run(run_axe(self.args.url))
+        axe_result = (asyncio.run(run_axe(self.args.url, getattr(self.args, "axe_tags", None)))
+                      if getattr(self.args, "collect_axe", True) else None)
         content_result = asyncio.run(get_page_content(self.args.url))
         for tool_name, result in (("run_axe", axe_result), ("get_page_content", content_result)):
-            if result["error"]:
+            if result is not None and result["error"]:
                 print(f"====={tool_name} could not load {self.args.url}: {result['error']}=====")
-        self.axe, self.content = axe_result["axe"], content_result["content"]
+        if axe_result is not None:
+            self.axe = axe_result["axe"]
+        self.content = content_result["content"]
         # a page that ends on another page checked on its own, like one that refreshes to the home page, isn't
         # judged again
         landed = content_result["final_url"]
@@ -556,6 +569,13 @@ class AccessibilityAnalyzer(Analyzer):
             self.lands_on = landed
             return False
         return self.axe is not None or self.content is not None
+
+    def collect_axe(self):
+        result = asyncio.run(run_axe(self.args.url, getattr(self.args, "axe_tags", None)))
+        if result["error"]:
+            print(f"=====run_axe could not load {self.args.url}: {result['error']}=====")
+        self.axe = result["axe"]
+        return self.axe is not None
 
     def instructions(self, skill_name, ids):
         skill = SKILLS[skill_name]

@@ -1,19 +1,21 @@
 import argparse
 import asyncio
+import copy
 import json
 import re
 import time
 from argparse import Namespace
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
-from agent import run_agent_async
+from agent import ModelUnavailable, run_agent_async
 from analyzers.accessibility import AccessibilityAnalyzer
 from analyzers.links import LinkAnalyzer
-from common import CONFIG, IMPACTS, Impact, Verdict, read_skill, skill_files, skill_instructions, trace_to_logfire
+from common import CONFIG, IMPACTS, Impact, Verdict, read_skill, skill_files, skill_instructions, start_tracing
 from toolkits import TOOLKITS, element_id
 from tools.axe import wcag_number
 from tools.links import remember_results
@@ -217,6 +219,7 @@ class AgentFile:
     prompt: str  # its system prompt, with {skills} where the skills of a task go, {answers_example} an example of
     # answers with them, and {fail_example} what a fail looks like
     toolkit: type  # what gives it its tools
+    static_skills: dict = field(default_factory=dict)  # by name: the SkillFiles it uses right after its static check
 
     def system_prompt(self, skills, answers_example):
         return (self.prompt.replace("{skills}", "\n\n".join(skill.section() for skill in skills))
@@ -243,6 +246,13 @@ def load_agent(path, skills_folder):
         if others:
             problems.append(f"the {skill} skill has files besides its examples, {', '.join(others)}, which its "
                             "agent's prompt doesn't hold")
+    static_skills = {}
+    for skill in front.get("static_skills") or []:
+        skill_path = skills_folder / path.stem / skill / "SKILL.md"
+        if not skill_path.exists():
+            problems.append(f"it has no skill file {skill_path.relative_to(skills_folder.parent)}")
+            continue
+        static_skills[skill] = load_skill(skill_path)
     toolkit = TOOLKITS.get(name)
     if toolkit is None:
         problems.append(f"no toolkit gives the tools of an agent named {name!r}; the toolkits are for "
@@ -264,7 +274,7 @@ def load_agent(path, skills_folder):
     if problems:
         raise ValueError(f"{path}: " + "; ".join(problems))
     return AgentFile(path.stem, name, " ".join(front["description"].split()), skills, tools, front["max_steps"],
-                     prompt, toolkit)
+                     prompt, toolkit, static_skills)
 
 def load_agents(folder, skills_folder, keys):
     # the agents the config lists, in its order, which is the order the orchestrator sees them in, by name
@@ -298,7 +308,7 @@ def agent_model(parser, backend, model, no_think, max_output_tokens):
 def page_args(check, url, backend, model, no_think, max_output_tokens, site_pages=()):
     return Namespace(url=url, analyzer=CHECKS[check].name, backend=backend, model=model, no_think=no_think,
                      max_output_tokens=max_output_tokens, timeout_s=FLEET.timeout_s, output=None,
-                     checked_elsewhere=set(site_pages), read_linked_pages=False)
+                     checked_elsewhere=set(site_pages), read_linked_pages=False, collect_axe=False)
 
 class PageWork:
     def __init__(self, args_for, memory=None):
@@ -315,10 +325,23 @@ class PageWork:
             self.collect_s[check] = time.perf_counter() - start
         return self.collected[check]
 
+    async def collect_axe(self):
+        analyzer = self.analyzers["accessibility"]
+        if analyzer.axe is None:
+            start = time.perf_counter()
+            await asyncio.to_thread(analyzer.collect_axe)
+            self.collect_s["axe"] += time.perf_counter() - start
+        return analyzer.axe is not None
+
     @property
     def lands_on(self):
         # the page of the site the browser ended on instead of this one, which is checked on its own
         return self.analyzers["accessibility"].lands_on
+
+    def for_part(self):
+        part = copy.copy(self)
+        part.questions = Questions(None, lambda skill, ids: skill, None, self.url)
+        return part
 
 @dataclass
 class Run:
@@ -331,7 +354,7 @@ class Run:
     lands_on: str | None = None
     error: str | None = None
     expected: list[tuple[str, str]] = field(default_factory=list)  # the (item id, skill) pairs it was given
-    dropped: list[tuple[str, str]] = field(default_factory=list)  # pairs taken out of expected, made needless by a fail
+    shown: dict = field(default_factory=dict)  # by pair: what the tools showed the agent for it
     known: int = 0  # pairs left out of what it was given, since they were answered before
     answers: dict = field(default_factory=dict)  # by (item id, skill)
     first_missing: list | None = None  # the pairs its first submission had no accepted answer for
@@ -342,9 +365,8 @@ class Run:
     impact_asked: bool = False  # whether a submission was sent back for those impacts, which is done once
     refusals: int = 0  # answers not accepted, like a pass on a page whose destination it didn't read
     invented: int = 0  # answers for ids or skills its tools never showed
-    skill_first: int = 0  # answers given by skill and then by item id, which were read the other way round
-    nested: int = 0  # answers given inside the same item's answer for another skill, which were taken out of it
-    fields_beside: int = 0  # answers whose reason, verdict, impact or fix were given beside their skill, not inside
+    skill_first: int = 0  # answers given by skill and then by item id, which were read by item id
+    nested: int = 0  # answers given under their skill's name inside the item's, which were taken out of it
     tool_calls: Counter = field(default_factory=Counter)  # by tool
     read: list[str] = field(default_factory=list)  # the items whose linked page it read
     findings: list[dict] = field(default_factory=list)  # its accepted answers, with what the code adds to them
@@ -360,7 +382,6 @@ class Run:
             "status": self.status, "lands_on": self.lands_on, "error": self.error, "items": len(self.expected),
             "known": self.known, "answered": sum(pair in self.answers for pair in self.expected),
             "unanswered": [f"{item_id} {skill}" for item_id, skill in self.unanswered()],
-            "dropped": [f"{item_id} {skill}" for item_id, skill in self.dropped],
             "no_impact": [f"{item_id} {skill}" for item_id, skill in self.needs_impact],
             "changed": [f"{item_id} {skill}: {before}, then {after}"
                         for (item_id, skill), before, after in self.changed],
@@ -368,7 +389,7 @@ class Run:
                              for (item_id, skill), recorded, sent in self.not_replaced],
             "omitted_first": len(self.first_missing or []), "refusals": self.refusals, "invented": self.invented,
             "skill_first": self.skill_first, "nested": self.nested,
-            "fields_beside": self.fields_beside, "tool_calls": dict(self.tool_calls), "destinations_read": self.read,
+            "tool_calls": dict(self.tool_calls), "destinations_read": self.read,
             **{key: self.usage[key] for key in USAGE},
             "model_s": round(self.usage["model_s"], 1), "collect_s": round(self.collect_s, 1),
             "findings": self.findings,
@@ -388,17 +409,10 @@ CUT_OFF_MESSAGE = ("Your last reply was cut off at the output limit before it wa
 
 def task_prompt(run, toolkit):
     part = " Its items are split into parts: the tools show only this part's." if run.batch else ""
-    return f"Task {run.task}: check the page {run.url}.{part}{toolkit.task_text()}"
+    return f"Task {run.task}: check this page: {run.url}\n{part.strip()}{toolkit.task_text()}".strip()
 
-def not_asked_why(run, work, toolkit, pair):
+def not_asked_why(work, pair):
     # worded the same for every answer it applies to, so that record_findings says each why once, with its answers
-    item_id, skill = pair
-    if item_id in toolkit.batch:
-        failed = [earlier for (answered, earlier), answer in run.answers.items()
-                  if answered == item_id and answer.verdict == "fail" and skill in toolkit.needless_after_fail(earlier)]
-        if pair in run.dropped and failed:
-            return f"no answer is needed after the item's {failed[0]} fail"
-        return "the tools didn't list this skill for the item: answer only the skills they listed for it"
     if element_id(*pair) in work.questions.elements:
         return "this part doesn't ask it"  # in another part, or answered before
     return "there is no item with this id in this part"
@@ -410,14 +424,13 @@ REPLACES = {"fail": ("pass", "unsure"), "pass": ("unsure",)}
 
 def keep_findings(run, work, toolkit, findings):
     expected = set(run.expected)
-    given = {(entry.item_id, entry.skill) for entry in findings if not entry.unreadable}
     kept, refused, not_asked, changed = 0, [], {}, []
     for entry in findings:
         pair = (entry.item_id, entry.skill)
         if pair not in expected:
             if element_id(*pair) not in work.questions.elements:
                 run.invented += 1  # an item answered before, shown again for its page's outline, isn't
-            not_asked[pair] = not_asked_why(run, work, toolkit, pair)
+            not_asked[pair] = not_asked_why(work, pair)
             continue
         recorded = run.answers.get(pair)
         if entry.unreadable and recorded is not None:
@@ -446,17 +459,6 @@ def keep_findings(run, work, toolkit, findings):
             changed.append((pair, recorded.verdict, entry.verdict))
         if entry.missing_impact():
             run.needs_impact.append(pair)
-        if entry.verdict == "fail":
-            # a fail can make the item's other skills needless, like a link's redirect after its soft-404, so they
-            # aren't asked. One answered before or in the same call keeps its answer: on 11-19 a false soft-404 fail
-            # dropped the right text-mismatch fail given with it, twice (link-17, and Returns & refunds)
-            for skill in toolkit.needless_after_fail(entry.skill):
-                later = (entry.item_id, skill)
-                if later in expected and later not in run.answers and later not in given:
-                    expected.discard(later)
-                    run.expected.remove(later)
-                    run.refused.pop(later, None)
-                    run.dropped.append(later)
     return kept, refused, list(not_asked.items()), changed
 
 async def run_batch(agent, work, skills, toolkit, run, batch):
@@ -479,28 +481,28 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         if uncalled:
             return (f"Not accepted: you haven't called {' and '.join(uncalled)} yet. Call it with {run.url}, check "
                     "every item it lists, record your findings with record_findings, then call submit_findings.")
-        unanswered, refused, impacts = {}, {}, {}  # refused: by why, so that each is said once
-        for item_id, skill in missing:
-            if (item_id, skill) in run.needs_impact:
-                impacts.setdefault(item_id, []).append(skill)
-            elif (item_id, skill) in run.refused:
-                refused.setdefault(run.refused[(item_id, skill)], {}).setdefault(item_id, []).append(skill)
+        unanswered, refused, impacts = [], {}, []  # refused: by why, so that each is said once
+        for pair in missing:
+            if pair in run.needs_impact:
+                impacts.append(pair)
+            elif pair in run.refused:
+                refused.setdefault(run.refused[pair], []).append(pair)
             else:
-                unanswered.setdefault(item_id, []).append(skill)
+                unanswered.append(pair)
 
-        def listed(by_item):
-            return "; ".join(f"{item_id} ({', '.join(skills)})" for item_id, skills in by_item.items())
+        def listed(pairs):
+            return ", ".join(item_id for item_id, _ in pairs)
 
         parts = ["Not accepted yet."]
         if unanswered:
-            parts.append(f"These items have no finding for these skills: {listed(unanswered)}.")
+            parts.append(f"These items have no answer: {listed(unanswered)}.")
         if refused:
-            parts.append("These findings weren't accepted:\n"
-                         + "\n".join(f"- {listed(by_item)}: {why}" for why, by_item in refused.items()) + "\n")
+            parts.append("These answers weren't accepted:\n"
+                         + "\n".join(f"- {listed(pairs)}: {why}" for why, pairs in refused.items()) + "\n")
         if impacts:
-            parts.append(f'These fails were recorded without their impact: {listed(impacts)}. Give each again as a '
-                         'finding, with its "impact".')
-        parts.append("The findings you gave for the others are kept, so don't send them again. Record these with "
+            parts.append(f'These fails were recorded without their impact: {listed(impacts)}. Give each again, with '
+                         'its "impact".')
+        parts.append("The answers you gave for the others are kept, so don't send them again. Record these with "
                      "record_findings, then call submit_findings.")
         return " ".join(parts)
 
@@ -518,7 +520,7 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         task_prompt(run, toolkit),
         toolkit.offered_tools() + [toolkit.record_tool(AgentFinding)], SubmitFindings, review,
         reject, request_limit=agent.max_steps, output_name="submit_findings", text_submission=True,
-        cut_off_message=CUT_OFF_MESSAGE, read_reply=read_reply, stuck=lambda: toolkit.stuck)
+        cut_off_message=CUT_OFF_MESSAGE, read_reply=read_reply, stuck=lambda: toolkit.stuck, raise_unavailable=True)
     run.usage = usage
     if submitted is None:
         run.error = toolkit.stuck or "it stopped before it handed in all its findings"
@@ -526,13 +528,17 @@ async def run_batch(agent, work, skills, toolkit, run, batch):
         run.status = "failed"
         run.error = run.error or "none of its findings could be accepted"
     elif len(run.answers) < len(run.expected):
-        run.status = "partly answered"  # the orchestrator can send the task again for the rest
+        run.status = "partly answered"
     run.findings = [finding(run, work, pair, answer) for pair, answer in run.answers.items()]
 
     questions = work.questions
     questions.answers.by_id.update({element_id(*pair): answer for pair, answer in run.answers.items()})
     questions.answers.omitted.update(element_id(*pair)
                                      for pair in (run.first_missing if run.first_missing is not None else run.expected))
+
+def page_parts(toolkit, ids):
+    size = FLEET.batch_size if toolkit.batched else len(ids)
+    return [ids[start:start + size] for start in range(0, len(ids), size)]
 
 async def run_task(agent, work, skill_names, task_id):
     skills = [agent.skills[name] for name in skill_names]
@@ -556,17 +562,16 @@ async def run_task(agent, work, skill_names, task_id):
         work.questions.record()
         return [new_run(status="nothing new" if toolkit.total else "nothing to check", known=toolkit.total,
                         collect_s=collect_s)]
-    size = FLEET.batch_size if toolkit.batched else len(ids)
-    batches = [ids[start:start + size] for start in range(0, len(ids), size)]
+    batches = page_parts(toolkit, ids)
     runs = []
     for number, batch in enumerate(batches, 1):
         run = new_run(batch=f"{number} of {len(batches)}" if len(batches) > 1 else None,
                       known=toolkit.total - pairs if number == 1 else 0, collect_s=collect_s if number == 1 else 0.0)
+        run.shown = {(item_id, skill): shown for item_id, skill, shown, *_ in toolkit.asked if item_id in batch}
         print(f"\n====={agent.name} on {work.url}, task {task_id}" + (f", part {run.batch}" if run.batch else "")
               + f": {len(batch)} item(s)=====")
         await run_batch(agent, work, skills, toolkit, run, batch)
         runs.append(run)
-    work.questions.forget({element_id(*pair) for run in runs for pair in run.dropped})
     work.questions.record()
     return runs
 
@@ -580,7 +585,7 @@ def task_status(runs):
     return "partly answered"  # some parts were answered, and some weren't
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     agents = {agent.key: agent for agent in AGENTS.values()}
     parser = argparse.ArgumentParser(description="Run one of the fleet's agents on one page and print its findings.")
     parser.add_argument("agent", choices=agents, help="which agent, by its file's name")
@@ -598,6 +603,8 @@ def main():
     parser.add_argument("--max-output-tokens", type=int, default=FLEET.max_output_tokens,
                         help="ollama only: the most tokens the agent may write per turn, thinking included "
                              f"(default {FLEET.max_output_tokens})")
+    parser.add_argument("--save", type=Path, metavar="FILE",
+                        help="also write every answer, with what the agent was shown, to this JSON file for score.py")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in ("http", "https") or not urlsplit(args.url).hostname:
         parser.error(f"the URL must start with http:// or https://, got {args.url!r}")
@@ -610,7 +617,15 @@ def main():
     remember_results()
     work = PageWork(lambda check: page_args(check, args.url, args.backend, args.model, args.no_think,
                                             args.max_output_tokens))
-    runs = asyncio.run(run_task(agent, work, list(dict.fromkeys(args.skills or agent.skills)), "t1"))
+    started_at, start = datetime.now(timezone.utc).isoformat(), time.perf_counter()
+    try:
+        runs = asyncio.run(run_task(agent, work, list(dict.fromkeys(args.skills or agent.skills)), "t1"))
+    except ModelUnavailable as error:
+        raise SystemExit(f"=====The agent's model can't be used: {error}=====")
+    if args.save:
+        saved = saved_run(args, agent, runs, started_at, time.perf_counter() - start)
+        args.save.parent.mkdir(parents=True, exist_ok=True)
+        args.save.write_text(json.dumps(saved, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"\n====={agent.name} on {args.url}: {task_status(runs)}=====")
     for run in runs:
         for found in run.findings:
@@ -620,6 +635,22 @@ def main():
             why = run.refused.get((item_id, skill))
             print(f"{item_id} {skill}: unanswered" + (f" ({why})" if why else ""))
     print(json.dumps([run.record() for run in runs], indent=2, ensure_ascii=False))
+    if args.save:
+        print(f"=====Saved every answer to {args.save}=====")
+
+def saved_run(args, agent, runs, started_at, seconds):
+    ollama = args.backend == "ollama"
+    return {
+        "agent": agent.key, "url": args.url, "skills": list(dict.fromkeys(args.skills or agent.skills)),
+        "backend": args.backend, "model": args.model, "think": not args.no_think,
+        "temperature": CONFIG.ollama.temperature if ollama else None, "top_p": CONFIG.ollama.top_p if ollama else None,
+        "started_at": started_at, "seconds": round(seconds, 1), "status": task_status(runs),
+        "runs": [run.record() for run in runs],
+        "answers": [{"item": item_id, "skill": skill, "shown": run.shown.get((item_id, skill)), **answer.model_dump()}
+                    for run in runs for (item_id, skill), answer in run.answers.items()],
+        "unanswered": [{"item": item_id, "skill": skill, "shown": run.shown.get((item_id, skill))}
+                       for run in runs for item_id, skill in run.unanswered()],
+    }
 
 if __name__ == "__main__":
     main()

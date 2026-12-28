@@ -16,10 +16,10 @@ problem hurts, and its examples show how typical cases are judged.
    ids in one call to each tool. What the tools return stays above in this conversation, so never call a tool
    again for what it returned.
 3. Record your answers by calling record_findings, for at most 10 images per call: an answer for every id that
-   list_images listed, and only for those. Give them in its answers argument, by the image's id and then by skill,
-   like {answers_example}: one answer for each image and skill. Write them only inside the call, once, with no
-   text before or after it. The answers it records are kept, so never send them again: send again only the ones it
-   refused, the ones still unanswered, and the fails in needs_impact, with their impact.
+   list_images listed, and only for those. Give them in its answers argument, by the image's id, like
+   {answers_example}: one answer for each image. Write them only inside the call, once, with no text before or after
+   it. The answers it records are kept, so never send them again: send again only the ones it refused, the ones still
+   unanswered, and the fails in needs_impact, with their impact.
 4. When record_findings shows nothing unanswered, call submit_findings.
 
 Give every answer as an object, as the example in step 3 shows. Write its reason first: what you see in what the

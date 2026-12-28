@@ -1,0 +1,29 @@
+Examples from other sites, each with the link from list_links and, where it was needed, its context from
+get_link_context:
+
+- {"text": "Opening hours"}
+  pass: the text alone names the page it leads to, so its context isn't needed.
+- {"text": "Membership", "context": "Our café is open until 18:00 on weekdays. Membership", "heading": "Visit"}
+  pass: the text alone is clear, so it doesn't matter that the text around it is about something else.
+- {"text": "Read more", "context": "The library will close early on 24 December. Read more", "heading": "News"}
+  pass: the sentence it is in says the link is about the early closing.
+- {"text": "here", "context": "To renew a book, sign in to your account here.", "heading": "Borrowing"}
+  pass: "here" is vague, but its sentence says it leads to signing in to renew a book.
+- {"text": "Learn more", "context": "Something exciting is coming to the library this winter. Learn more", "heading": "News"}
+  fail: neither the text nor its sentence says where the link goes.
+- {"text": "Our partner museums", "aria_label": "click"}
+  fail: screen readers read the aria_label instead of the text, and "click" doesn't say where the link goes.
+- {"text": "", "image_alt": "Instagram", "heading": "Follow us"}
+  pass: the link holds only an image, and its alt names where the link goes.
+- {"text": "", "image_alt": "icon", "heading": "Follow us"}
+  fail: the link holds only an image, and its alt, "icon", doesn't say where the link goes.
+
+Links with the same text that lead somewhere else:
+
+- {"id": "link-4", "text": "Book now", "same_text_as": ["link-5"], "heading": "The Roman city"}
+  {"id": "link-5", "text": "Book now", "same_text_as": ["link-4"], "heading": "Night walk"}
+  pass for both: each one's heading names the tour it books.
+- {"id": "link-8", "text": "Download", "same_text_as": ["link-9"], "heading": "Visitor guide"}
+  {"id": "link-9", "text": "Download", "same_text_as": ["link-8"], "heading": "Visitor guide"}
+  fail for both: they share a heading and have no context, so nothing a user can see tells which guide each one
+  downloads.

@@ -13,12 +13,12 @@ wheels/
 node_modules/
 reports/
 crawls/
+checkpoints/
 .logfire/
 papers/*.pdf
 papers/notes
 slm-vs-llm.csv
 logs/
-
 pde-slides/
 papers/*/
 ua-thesis-template/

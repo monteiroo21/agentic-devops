@@ -12,7 +12,7 @@ from agent import SkillTools, run_agent
 from analyzers.accessibility import HELP_URL_FOR_RULE, WCAG_FOR_RULE, AccessibilityAnalyzer
 from analyzers.links import LinkAnalyzer
 from common import (CONFIG, IMPACTS, VERDICT_SEVERITY, AgentReport, Verdict, docstring_with, read_prompt,
-                    report_fields, report_path, skills_prompt, trace_to_logfire)
+                    report_fields, report_path, skills_prompt, start_tracing)
 from crawl import crawl_settings, crawl_site, load_or_crawl, save_crawl
 from report_page import report_page
 from tools.browser import screenshot
@@ -99,6 +99,9 @@ class SiteFinding(BaseModel):
     note: str | None = None
     likely_intentional: bool | None = None
     suggested_fix: str | None = None
+    areas: list[str] = []  # fleet: the areas of the pages it is on
+    preferred_only: bool = False  # fleet: an axe rule only the site file's preferred level asks for, so it only warns
+    fails_run: bool = False  # fleet: whether it matches one of the site file's fail_when rules
 
 class SiteReport(AgentReport):
     mode: str = "orchestrator"
@@ -197,7 +200,7 @@ class Orchestrator:
 
     def to_analyze(self):
         return [page_id for page_id, page in self.pages.items()
-                if page["status"] == 200 and page["content_type"] == "text/html"]
+                if page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]]
 
     def done(self, check, page_id):
         return (page_id in self.reports[check] or page_id in self.errors[check]
@@ -742,7 +745,7 @@ def parse_args():
     return args
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     args = parse_args()
     remember_results()  # each URL is checked once, however many pages link to it
     orchestrator = Orchestrator(args)

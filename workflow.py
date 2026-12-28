@@ -11,7 +11,7 @@ from pydantic_ai import (Agent, ModelResponse, NativeOutput, StructuredDict, Une
 from analyzers import ANALYZERS
 from chat_backends import read_response
 from common import (CONFIG, Verdict, criteria_counts, make_parser, model_and_settings, parse_args, report_fields,
-                    report_path, trace_to_logfire, without)
+                    report_path, start_tracing, without)
 
 # The script runs the tools and asks the model about a few elements at a time
 
@@ -236,12 +236,6 @@ class Questions:
             self.memory.record(self.page, criterion, skill, instructions, entries, self.answers.by_id, batched)
         self.unrecorded = []
 
-    def forget(self, element_ids):
-        # elements that turned out to need no answer, like a fleet agent's link skills made needless by a fail: the
-        # memory doesn't keep them as items still to answer
-        self.unrecorded = [(criterion, skill, instructions, [entry for entry in entries if entry[0] not in element_ids],
-                            batched) for criterion, skill, instructions, entries, batched in self.unrecorded]
-
 async def run_workflows(analyzers, judge, memory=None):
     # each page through its analyzer: its tools, then the model's answers, with the pages' questions asked together.
     # A page's report is None if there was nothing to judge on it. When pages share requests, each report counts
@@ -285,7 +279,7 @@ def page_report(analyzer, questions, usage, batch_size, invented, started_at, st
     )
 
 def main():
-    trace_to_logfire()
+    start_tracing()
     args = parse_args(make_parser("Find problems on a web page, asking the model about one question and a few "
                                   "elements at a time.", ANALYZERS, workflow=True))
     analyzer = ANALYZERS[args.analyzer](args)

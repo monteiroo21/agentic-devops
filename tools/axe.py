@@ -4,15 +4,15 @@ from tools.browser import page_fields, visit
 ACCESSIBILITY = CONFIG.accessibility
 AXE_JS = ACCESSIBILITY.axe_script.read_text()
 
-async def axe_on(page):
+async def axe_on(page, tags=None):
     await page.add_script_tag(content=AXE_JS)
     return await page.evaluate(
         """tags => axe.run(document, {runOnly: {type: 'tag', values: tags}})""",
-        ACCESSIBILITY.wcag_tags,
+        tags or ACCESSIBILITY.wcag_tags,
     )
 
-async def run_axe(url):
-    return await visit(url, "axe", axe_on)
+async def run_axe(url, tags=None):
+    return await visit(url, "axe", lambda page: axe_on(page, tags))
 
 def wcag_tags(rule):
     return [t for t in rule["tags"] if t.startswith("wcag")]

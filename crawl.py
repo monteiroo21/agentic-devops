@@ -9,7 +9,9 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 import httpx
 import lxml.html
+from playwright.sync_api import sync_playwright
 from common import CONFIG, slug
+from tools.browser import first_line, render
 from tools.links import action_pattern, read_start
 
 CRAWL = CONFIG.crawl
@@ -20,7 +22,7 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 class Link:
     url: str
     text: str | None
-    via: str  # link, redirect or meta refresh
+    via: str  # link, redirect, script redirect or meta refresh
     nofollow: str | None = None  # why it mustn't be followed, if it mustn't: its rel, or the page's robots meta tag
 
 @dataclass
@@ -117,8 +119,13 @@ def page_forms(doc, url):
                                      if field.get("name"))),
     } for form in doc.forms]
 
-def fetch(client, url, max_bytes):
-    entry = {"status": None, "content_type": None, "title": None, "redirect_to": None, "error": None}
+def main_heading(doc):
+    texts = (" ".join(h1.text_content().split()) for h1 in doc.iter("h1"))
+    return next((text for text in texts if text), None)
+
+def fetch(client, context, url, max_bytes, timeout_s):
+    entry = {"status": None, "content_type": None, "title": None, "heading": None, "redirect_to": None,
+             "error": None}
     try:
         with client.stream("GET", url) as response:
             content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -135,12 +142,24 @@ def fetch(client, url, max_bytes):
         return entry, [Link(entry["redirect_to"], None, "redirect")], []
     if html is None:
         return entry, [], []  # PDFs, images, ...: nothing to follow
+    if response.is_success:
+        try:
+            final_url, html = render(context, url, timeout_s)
+        except Exception as e:
+            return entry | {"error": f"Chromium could not load the page: {first_line(e)}"}, [], []
+        final_url = crawlable(final_url)
+        if final_url is None:
+            return entry | {"error": "Chromium didn't end on a web page"}, [], []
+        if final_url != url:
+            entry["redirect_to"] = final_url
+            return entry, [Link(final_url, None, "script redirect")], []
     try:
         doc = lxml.html.document_fromstring(html, base_url=url)
     except Exception as e:
         return entry | {"error": f"could not parse the page: {e}"}, [], []
     doc.make_links_absolute(handle_failures="ignore")  # also applies a <base href>
     entry["title"] = " ".join((doc.findtext(".//title") or "").split()) or None
+    entry["heading"] = main_heading(doc)
     if not response.is_success:
         return entry, [], []  # an error page's links aren't part of the site
     return entry, page_links(doc), page_forms(doc, url)
@@ -154,6 +173,9 @@ class Crawler:
         self.client = httpx.Client(follow_redirects=False, timeout=settings["timeout_s"],
                                    headers={"User-Agent": settings["user_agent"]}, cookies=cookies)
         self.robots = Robots(self.client, settings["robots_agent"]) if settings["respect_robots"] else None
+        self.cookies = [{"name": cookie.name, "value": cookie.value, "domain": cookie.domain,
+                         "path": cookie.path or "/"} for cookie in httpx.Cookies(cookies).jar]
+        self.context = None  # Chromium's, opened by run
         self.queue = deque()
         self.seen = set()
         self.pages, self.external, self.skipped, self.forms = [], {}, {}, []
@@ -186,7 +208,8 @@ class Crawler:
     def visit(self, current):
         if self.pages:
             time.sleep(max(self.settings["delay_s"], self.robots.crawl_delay(current.url) if self.robots else 0))
-        entry, links, forms = fetch(self.client, current.url, self.settings["max_page_bytes"])
+        entry, links, forms = fetch(self.client, self.context, current.url, self.settings["max_page_bytes"],
+                                    self.settings["timeout_s"])
         self.pages.append(current.record() | entry)
         self.forms += forms
         print(f"[{len(self.pages)}] {entry['status'] or entry['error']} {current.url}")
@@ -196,17 +219,22 @@ class Crawler:
             if url is None or url == current.url:
                 continue
             targets.add(url)
-            depth = current.depth if link.via == "redirect" else current.depth + 1
+            depth = current.depth if link.via in ("redirect", "script redirect") else current.depth + 1
             self.add(Found(url, depth, current.url, link.text, link.via), link.nofollow)
         self.linked_from.update(targets)
 
     def run(self, start_url):
         started_at, start = datetime.now().astimezone(), time.perf_counter()
         first = Found(normalize(start_url), depth=0)
-        with self.client:
+        with self.client, sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            self.context = browser.new_context(user_agent=self.settings["user_agent"])
+            if self.cookies:
+                self.context.add_cookies(self.cookies)
             self.add(first)
             while self.queue and len(self.pages) < self.settings["max_pages"]:
                 self.visit(self.queue.popleft())
+            browser.close()
         for left in self.queue:
             self.skipped[left.url] = left.record() | {"reason": f"max_pages ({self.settings['max_pages']}) reached"}
         for entry in [*self.pages, *self.external.values(), *self.skipped.values()]:
@@ -234,7 +262,8 @@ def crawl_settings(max_pages=CRAWL.max_pages, max_depth=CRAWL.max_depth, delay_s
     return {"max_pages": max_pages, "max_depth": max_depth, "delay_s": delay_s, "timeout_s": CRAWL.timeout_s,
             "max_page_bytes": CRAWL.max_page_bytes, "user_agent": CRAWL.user_agent,
             "robots_agent": CRAWL.robots_agent, "respect_robots": CRAWL.respect_robots,
-            "skip_patterns": CRAWL.skip_patterns, "cookies": sorted(cookie_names)}
+            "skip_patterns": CRAWL.skip_patterns, "cookies": sorted(cookie_names),
+            "javascript": True}  # pages read in Chromium; a crawl saved before is never reused
 
 def save_crawl(result):
     url = urlsplit(result["start_url"])
@@ -296,8 +325,8 @@ def parse_args(parser):
     return args
 
 def main():
-    parser = argparse.ArgumentParser(description="Crawl a site over plain HTTP, without a model, and save every page "
-                                                 "it finds, with the page and link that lead to it.")
+    parser = argparse.ArgumentParser(description="Crawl a site in Chromium, without a model, and save every page it "
+                                                 "finds, with the page and link that lead to it.")
     parser.add_argument("url", help="the page to start from")
     parser.add_argument("--scope", choices=["host", "domain", "hosts"], default="host",
                         help="host: the start URL's host only; domain: every host on --domain; "

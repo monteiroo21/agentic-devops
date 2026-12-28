@@ -1,0 +1,33 @@
+site:
+  url: http://www.veloribeira.pt/
+  description: >
+    A bike shop in Porto. It sells bikes and gear, rents bikes, runs guided tours, and has a blog and help pages.
+  languages: [en]
+
+checks: [accessibility, links]
+
+accessibility:
+  required: WCAG 2.2 AA
+  preferred: WCAG 2.2 AAA
+
+personas:
+  - id: tourist
+    who: A tourist who wants to book a guided tour
+    priority: primary
+  - id: buyer
+    who: A local who wants to buy a bike or gear
+    priority: primary
+  - id: renter
+    who: A visitor who wants to rent a bike for a day
+    priority: primary
+  - id: support
+    who: A customer who needs help with an order or a return
+    priority: secondary
+added_personas: secondary
+
+pages_per_area: 3
+
+result:
+  fail_when:
+    - {impact: critical, found_by: tool, persona: primary}
+  stop_at_first_fail: false

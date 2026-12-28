@@ -62,20 +62,25 @@ orchestrator:
   max_missing_listed: 30
 
 fleet:
-  folder: agents  # coordinator.md, the orchestrator's prompt, and <agent>.md, each agent's definition
+  folder: agents  # coordinator.md and report.md, their prompts, and <agent>.md, each agent's definition
   skills: skills  # <agent>/<skill>/SKILL.md, with references/examples.md: each agent's skills
-  agents: [link, page, image, axe-review]
+  prompts: prompts/fleet  # the prompts of the agents' short steps: static-check.md, link-impact.md
+  agents: [link, link-purpose, page, image]
   max_requests: 150
-  pages_per_call: 10
-  tasks_per_call: 32
+  open_pages_per_call: 5
+  open_page_words: 80
+  static_check_requests: 3
+  parallel_tasks: 1  # one at a time on a CPU
+  checkpoints: checkpoints/fleet.sqlite
+  model_attempts: 3
+  model_retry_wait_s: 10
   batch_size: 10
   max_output_tokens: 2000
   timeout_s: 1500
   page_text_words: 150
   section_words: 15
   part_words: 30
-  max_reason_chars: 150
-  max_missing_listed: 30
+  report_text_chars: 160
 
 crawl:
   folder: crawls

@@ -109,7 +109,7 @@ class LinkWorkflowReport(WorkflowReport):
 
 # Agent
 
-def build_findings(checks, link_info, notes):
+def build_findings(checks, link_info, notes, rated=None):
     # notes are the model's comments on the broken links, by URL: the agent's Assessments or the workflow's LinkNotes
     findings = []
     for url, check in checks.items():
@@ -125,7 +125,7 @@ def build_findings(checks, link_info, notes):
             rule, severity = "unreachable", "error"
         else:  # "blocked", "redirect", or "skipped": not requested, since it looks like an action
             rule, severity = verdict, "info"
-        note = notes.get(url)
+        note, rating = notes.get(url), (rated or {}).get(url)  # rated: the link-agent's impacts, by URL
         findings.append(Finding(
             rule=rule,
             severity=severity,
@@ -136,9 +136,9 @@ def build_findings(checks, link_info, notes):
             status=check["status"],
             error=check["error"],
             source="checker",
-            note=note.note if note else None,
+            note=note.note if note else rating["reason"] if rating else None,
             likely_intentional=note.likely_intentional if note else None,
-            impact=getattr(note, "impact", None),
+            impact=getattr(note, "impact", None) or (rating["impact"] if rating else None),
             suggested_fix=note.suggested_fix if note else None,
         ))
     return findings
@@ -317,10 +317,10 @@ def failed_links(elements, answers):
             if isinstance(answer, Verdict) and answer.verdict == "fail"
             for url in elements[element_id]["links"]}
 
-def build_report_findings(checks, link_info, elements, answers):
+def build_report_findings(checks, link_info, elements, answers, rated=None):
     notes = {elements[element_id]["url"]: answer for element_id, answer in answers.by_id.items()
              if isinstance(answer, LinkNote)}
-    findings = build_findings(checks, link_info, notes)
+    findings = build_findings(checks, link_info, notes, rated)
     verdicts = []
     for element_id, element in elements.items():
         if element["criterion"] == "broken-links":
@@ -370,6 +370,7 @@ class LinkAnalyzer(Analyzer):
         self.checks = {}
         self.fetched = {}
         self.rejections = {}  # each distinct claim that was sent back, with why and how often
+        self.impacts = {}  # in the fleet: the link-agent's ratings of the checker's problems, by URL
         self.links = []  # the links on the page, for the workflow
         self.pages = {}  # the pages they lead to, for the workflow
 
@@ -517,5 +518,6 @@ class LinkAnalyzer(Analyzer):
         self.ask("text-mismatch", questions)
 
     def workflow_report(self, questions):
-        findings, verdicts = build_report_findings(self.checks, self.link_info, questions.elements, questions.answers)
+        findings, verdicts = build_report_findings(self.checks, self.link_info, questions.elements, questions.answers,
+                                                   self.impacts)
         return findings, verdicts, dict(**self.link_counts(), pages_read=len(self.fetched))
