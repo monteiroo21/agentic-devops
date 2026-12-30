@@ -95,7 +95,7 @@ class OrchestratorConfig(Section):
     max_missing_listed: int  # how many of the pages and items still to do a rejected report lists
 
 class FleetConfig(Section):
-    folder: Path  # coordinator.md and report.md, their prompts, and <agent>.md, each agent's definition
+    folder: Path  # coordinator.md and report.md, their prompts, and each agent's <agent>.md
     skills: Path  # <agent>/<skill>/SKILL.md, each agent's skills
     prompts: Path  # the prompts of the agents' short steps, like calling a static check's tool
     agents: list[str]  # the agents the coordinator can plan, by file name, in the order its prompt lists them

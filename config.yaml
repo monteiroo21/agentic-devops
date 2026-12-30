@@ -62,7 +62,7 @@ orchestrator:
   max_missing_listed: 30
 
 fleet:
-  folder: agents  # coordinator.md and report.md, their prompts, and <agent>.md, each agent's definition
+  folder: agents
   skills: skills  # <agent>/<skill>/SKILL.md, with references/examples.md: each agent's skills
   prompts: prompts/fleet  # the prompts of the agents' short steps: static-check.md, link-impact.md
   agents: [link, link-purpose, page, image]

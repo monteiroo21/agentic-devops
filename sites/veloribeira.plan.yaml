@@ -1,0 +1,214 @@
+# The plan for sites/veloribeira.config.yaml, as the orchestrator wrote it. Edit it where you don't agree.
+# Each agent checks the pages in its hand-off, in that order.
+# To run it:  uv run fleet.py --site sites/veloribeira.config.yaml --plan-from sites/veloribeira.plan.yaml
+
+crawl: www-veloribeira-pt_20261228-194650.json
+journeys:
+- persona: tourist
+  use_case: book a guided tour
+  critical: true
+  why: Booking a tour is the primary goal for a tourist.
+  steps:
+  - step: Open start page
+    page: /
+  - step: Explore tours
+    page: /tours/
+  - step: Book online
+    page: /booking
+- persona: buyer
+  use_case: buy a bike or gear
+  critical: true
+  why: Buying products is the primary goal for a buyer.
+  steps:
+  - step: Open start page
+    page: /
+  - step: Open shop
+    page: /shop/
+  - step: Choose a bike or gear
+    page: /products/velo-urban-3
+- persona: renter
+  use_case: rent a bike for a day
+  critical: true
+  why: Renting a bike is the primary goal for a renter.
+  steps:
+  - step: Open start page
+    page: /
+  - step: Open rentals
+    page: /rentals/
+  - step: Choose a rental bike
+    page: /rentals/touring
+- persona: support
+  use_case: get help with an order or a return
+  critical: false
+  why: Support users need help with orders or returns.
+  steps:
+  - step: Open start page
+    page: /
+  - step: Check shipping and delivery or returns
+    page: /help/shipping-and-delivery
+areas:
+- name: Home
+  about: Start page of the site
+  pages:
+  - /
+  check:
+  - /
+- name: Rentals
+  about: Bike rental pages
+  pages:
+  - /rentals/
+  - /rentals/touring
+  check:
+  - /rentals/
+  - /rentals/touring
+- name: Shop
+  about: Shop for bikes and gear
+  pages:
+  - /shop/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+  - /products/trail-5-hardtail
+  - /products/kids-explorer-20
+  - /products/cargo-duo
+  - /products/commuter-helmet
+  - /products/folding-city-16
+  - /products/explorer-20-kids
+  check:
+  - /shop/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+- name: Tours
+  about: Guided bike tours
+  pages:
+  - /tours/
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+  check:
+  - /tours/
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+- name: Help
+  about: Help and support pages
+  pages:
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /help/returns-and-refunds
+  check:
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /help/returns-and-refunds
+matrix:
+- persona: tourist
+  areas:
+  - area: Home
+    critical: true
+    why: Must pass through home to start journeys.
+  - area: Tours
+    critical: true
+    why: Must view tours to book one.
+- persona: buyer
+  areas:
+  - area: Home
+    critical: true
+    why: Must pass through home to start journeys.
+  - area: Shop
+    critical: true
+    why: Must use shop to buy items.
+- persona: renter
+  areas:
+  - area: Home
+    critical: true
+    why: Must pass through home to start journeys.
+  - area: Rentals
+    critical: true
+    why: Must use rentals to rent a bike.
+- persona: support
+  areas:
+  - area: Home
+    critical: false
+    why: Passes through home.
+  - area: Help
+    critical: false
+    why: Used to find support info.
+added_personas: []
+left_out:
+- area: Blog and Contact Pages
+  pages:
+  - /blog/
+  - /contact
+  - /blog/douro-valley-3-day-itinerary
+  - /blog/bike-stolen-what-to-do
+  - /blog/chain-care-basics
+  - /cart
+  - /about
+  - /partners
+  - /careers
+  - /privacy
+  - /login?next=%2Fdownloads%2Fsize-guide.pdf
+  why: These blog, contact, corporate, and legal pages are not part of any persona's
+    primary journeys.
+hand_offs:
+- agent: link-agent
+  why: Link agent checks all checked pages first.
+  pages:
+  - /
+  - /rentals/
+  - /shop/
+  - /tours/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /rentals/touring
+  - /help/returns-and-refunds
+  skipped: []
+- agent: link-purpose-agent
+  why: Link purpose agent checks link clarity on all checked pages.
+  pages:
+  - /
+  - /rentals/
+  - /shop/
+  - /tours/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /rentals/touring
+  - /help/returns-and-refunds
+  skipped: []
+- agent: page-agent
+  why: Page agent checks structure, language, and accessibility of all checked pages.
+  pages:
+  - /
+  - /rentals/
+  - /shop/
+  - /tours/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /rentals/touring
+  - /help/returns-and-refunds
+  skipped: []
+- agent: image-agent
+  why: Image agent checks alt text on all checked pages.
+  pages:
+  - /
+  - /rentals/
+  - /shop/
+  - /tours/
+  - /products/velo-urban-3
+  - /products/gravel-x2
+  - /tours/coastal-ride-vila-do-conde
+  - /tours/calendar
+  - /help/shipping-and-delivery
+  - /help/warranty
+  - /rentals/touring
+  - /help/returns-and-refunds
+  skipped: []

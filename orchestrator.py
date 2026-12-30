@@ -13,7 +13,7 @@ from analyzers.accessibility import HELP_URL_FOR_RULE, WCAG_FOR_RULE, Accessibil
 from analyzers.links import LinkAnalyzer
 from common import (CONFIG, IMPACTS, VERDICT_SEVERITY, AgentReport, Verdict, docstring_with, read_prompt,
                     report_fields, report_path, skills_prompt, start_tracing)
-from crawl import crawl_settings, crawl_site, load_or_crawl, save_crawl
+from crawl import checkable, crawl_settings, crawl_site, load_or_crawl, save_crawl
 from report_page import report_page
 from tools.browser import screenshot
 from tools.links import check_url, fetch_page_text, page_text_for_model, remember_results
@@ -199,8 +199,7 @@ class Orchestrator:
         return {item["id"]: item for item in self.memory.items.values()}
 
     def to_analyze(self):
-        return [page_id for page_id, page in self.pages.items()
-                if page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]]
+        return [page_id for page_id, page in self.pages.items() if checkable(page)]
 
     def done(self, check, page_id):
         return (page_id in self.reports[check] or page_id in self.errors[check]

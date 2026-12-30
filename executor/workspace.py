@@ -7,9 +7,11 @@ from pydantic_ai import ModelRetry
 from agent import run_agent_async
 from catalogue import STATIC_CHECKS
 from common import CONFIG, Impact, read_prompt
+from crawl import pages_by_path
 from executor.state import Part
 from orchestrator import Orchestrator, filled
 from result import PROBLEMS, page_areas
+from site_file import Accessibility
 from specialists import AGENTS, USAGE, PageWork, Run, page_args, page_parts, run_batch
 from toolkits import element_id, same_page, url_key
 from workflow import Questions
@@ -77,6 +79,11 @@ class Workspace(Orchestrator):
         self.axe_tags = None  # the axe rules the site file's accessibility levels ask for
         self.stopped = None  # why a static check stopped the run at its first fail
 
+    def crawl_site_tool(self):
+        super().crawl_site_tool()
+        self.pages = pages_by_path(self.crawl)
+        self.page_ids = {page["url"]: page_id for page_id, page in self.pages.items()}
+
     def make_judges(self):
         return {}  # the agents replace the workflow's judges
 
@@ -86,7 +93,13 @@ class Workspace(Orchestrator):
         args.axe_tags = self.axe_tags
         return args
 
+    def use_site(self, site):
+        self.axe_tags = (Accessibility.model_validate(site["accessibility"]).run_tags() if site.get("accessibility")
+                         else None)
+
     def restore(self, state):
+        if state.get("site"):
+            self.use_site(state["site"])
         self.pages = state.get("pages", {})
         self.page_ids = {page["url"]: page_id for page_id, page in self.pages.items()}
         crawl = state.get("crawl", {})

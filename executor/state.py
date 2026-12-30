@@ -4,12 +4,12 @@ from typing import Annotated, TypedDict
 class Task(TypedDict):
     task: str  # its id, like t3
     agent: str
-    page: str  # the page's id, like p3
+    page: str  # the page's id, its path like /tours/
     skills: list[str]
 
 class StaticTask(TypedDict):
     check: str  # the static check, like axe
-    page: str  # the page's id, like p3
+    page: str  # the page's id, its path like /tours/
 
 class StaticCall(StaticTask):
     site: dict  # the site file and the plan, which the impact ratings and the stop at the first fail need
@@ -27,12 +27,13 @@ def first(kept, new):
 
 class State(TypedDict, total=False):
     run: dict  # the command line's settings, which a resumed run uses again
-    site: dict  # the site file, as read at the start
-    plan: dict  # the orchestrator's SitePlan: areas, matrix, added personas, areas left out, hand-offs
+    brief: dict  # the site's brief, its header and its text, when the run starts from one
+    site: dict  # the site file, as read at the start or as the orchestrator wrote it from the brief
+    plan: dict  # the orchestrator's SitePlan: journeys, areas, matrix, added personas, areas left out, hand-offs
     plan_usage: dict  # what the coordinator's model used
     error: str  # why the run stopped early, like when there is no plan
-    crawl: dict  # when it started, whether a saved crawl was reused, and how long it took
-    pages: dict[str, dict]  # by id, like p3: the crawl's entry for the page
+    crawl: dict  # when it started, the file it is saved in, whether it was reused, and how long it took
+    pages: dict[str, dict]  # by id, its path like /tours/: the crawl's entry for the page
     static_tasks: Annotated[list[StaticTask], operator.add]
     tasks: Annotated[list[Task], operator.add]
     turn: int  # the index of the hand-off whose turn it is

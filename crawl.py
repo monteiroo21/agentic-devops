@@ -51,6 +51,21 @@ def crawlable(url):
     except ValueError:
         return None
 
+def checkable(page):
+    return page["status"] == 200 and page["content_type"] == "text/html" and not page["redirect_to"]
+
+def unopened(page):
+    return not checkable(page) and (page["status"] is None or page["status"] >= 400)
+
+def pages_by_path(crawl):
+    # each page by its path, like /tours/, or by its whole URL when the path alone doesn't lead to it
+    found = {}
+    for page in crawl["pages"]:
+        parts = urlsplit(page["url"])
+        path = parts.path + (f"?{parts.query}" if parts.query else "")
+        found[path if urljoin(crawl["start_url"], path) == page["url"] else page["url"]] = page
+    return found
+
 def in_scope(url, scope):
     host = urlsplit(url).hostname or ""
     if scope["mode"] == "domain":
@@ -265,11 +280,14 @@ def crawl_settings(max_pages=CRAWL.max_pages, max_depth=CRAWL.max_depth, delay_s
             "skip_patterns": CRAWL.skip_patterns, "cookies": sorted(cookie_names),
             "javascript": True}  # pages read in Chromium; a crawl saved before is never reused
 
-def save_crawl(result):
+def crawl_path(result):
     url = urlsplit(result["start_url"])
     page = slug(url.path)  # empty for the homepage
     stamp = datetime.fromisoformat(result["started_at"]).strftime("%Y%m%d-%H%M%S")
-    path = CRAWL.folder / (slug(url.netloc) + (f"_{page}" if page else "") + f"_{stamp}.json")
+    return CRAWL.folder / (slug(url.netloc) + (f"_{page}" if page else "") + f"_{stamp}.json")
+
+def save_crawl(result):
+    path = crawl_path(result)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2, ensure_ascii=False))
     return path

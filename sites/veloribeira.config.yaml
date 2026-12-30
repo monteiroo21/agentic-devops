@@ -1,0 +1,48 @@
+# The site's configuration, as the orchestrator wrote it from sites/veloribeira.md. Edit it where you don't agree.
+# To run it with the same plan:  uv run fleet.py --site sites/veloribeira.config.yaml --plan-from sites/veloribeira.plan.yaml
+# To make a new plan with it:  uv run fleet.py --site sites/veloribeira.config.yaml --overwrite
+
+site:
+  url: http://www.veloribeira.pt/
+  description: Velo Ribeira is an online presence for a bike shop in Porto, offering
+    bike sales, rentals, guided tours, blog posts, and customer support.
+  languages:
+  - en
+checks:
+- accessibility
+- links
+accessibility:
+  required: WCAG 2.2 AA
+  preferred: WCAG 2.2 AAA
+personas:
+- id: tourist
+  who: a tourist who wants to book a guided tour.
+  priority: primary
+  use_cases:
+  - book a guided tour
+- id: buyer
+  who: a local who wants to buy a bike or gear.
+  priority: primary
+  use_cases:
+  - buy a bike or gear
+- id: renter
+  who: a visitor who wants to rent a bike for a day.
+  priority: primary
+  use_cases:
+  - rent a bike for a day
+- id: support
+  who: a customer who needs help with an order or a return.
+  priority: secondary
+  use_cases:
+  - get help with an order or a return
+added_personas: secondary
+pages_per_area: 3
+result:
+  fail_when:
+  - why: Critical journeys for primary personas must not be blocked by broken pages
+      or severe accessibility/link failures.
+    check: any
+    impact: critical
+    found_by: any
+    persona: primary
+  stop_at_first_fail: false

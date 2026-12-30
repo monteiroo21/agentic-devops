@@ -7,7 +7,9 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, Send
 from pydantic import ValidationError
 from catalogue import STATIC_CHECKS
-from coordinator import SitePlan, plan_problems, plan_site, plan_summary, skills_for
+from coordinator import (SitePlan, plan_from_brief, plan_from_site, plan_path, plan_summary, run_command, save_config,
+                         save_plan, skills_for, unknown_names)
+from crawl import crawl_path
 from executor.context import Context
 from executor.state import Part, State, StaticCall, StaticTask, Task
 from report_agent import run_report_agent
@@ -15,39 +17,63 @@ from report_builder import save_report, write_report
 from result import first_fail
 from site_file import SiteFile
 
+def stop(error, **update):
+    return Command(update={"error": error, **update}, goto="build_report")
+
 async def run_crawler(state: State, runtime: Runtime[Context]):
     workspace = runtime.context.workspace
     if state.get("plan"):
-        print(f"\n=====Using the crawl and the plan of {runtime.context.args.plan_from}=====")
+        print(f"\n=====Using the plan of {runtime.context.args.plan_from} and its crawl, of "
+              f"{state['crawl']['started_at']}: what the site got since then isn't in it=====")
         return {}
     print("\n=====Crawling the site=====")
     await asyncio.to_thread(workspace.crawl_site_tool)
     return {"pages": workspace.pages, "crawl": {"started_at": workspace.crawl["started_at"],
+                                                "file": crawl_path(workspace.crawl).name,
                                                 "reused": workspace.crawl_reused, "seconds": workspace.crawl_s}}
 
 async def build_plan(state: State, runtime: Runtime[Context]) -> Command[Literal["start_turn", "build_report"]]:
-    workspace = runtime.context.workspace
+    workspace, args, lead = runtime.context.workspace, runtime.context.args, runtime.context.lead
     if not workspace.to_analyze():
-        return Command(update={"error": "the crawl found no page to check"}, goto="build_report")
-    site = SiteFile.model_validate(state["site"])
-    if state.get("plan"):  # --plan-from: an earlier run's plan, made on the same crawl
-        earlier = runtime.context.args.plan_from
-        try:
-            plan = SitePlan.model_validate(state["plan"])
-            problems = plan_problems(plan, site, workspace.to_analyze())
-        except ValidationError:
-            plan, problems = None, ["it was made by an older version of the orchestrator"]
-        if problems:
-            return Command(update={"error": f"the plan of {earlier} doesn't fit the site file, so make a new one: "
-                                            + "; ".join(problems)}, goto="build_report")
-        print(f"\n=====The plan of {earlier}=====\n{plan_summary(plan, workspace.pages)}")
-        return Command(goto="start_turn")
-    plan, usage = await plan_site(site, workspace, runtime.context.lead)
+        return stop("the crawl found no page to check")
+    if state.get("plan"):
+        return saved_plan(state, args, workspace.pages)
+    if state.get("brief"):
+        answer, problems, usage = await plan_from_brief(state["brief"], workspace, lead)
+        site, plan = (answer.config, answer.plan) if answer else (None, None)
+    else:
+        site = SiteFile.model_validate(state["site"])
+        plan, problems, usage = await plan_from_site(site, workspace, lead)
+    update = {"plan_usage": dict(usage)}
     if plan is None:
-        return Command(update={"error": "the orchestrator handed in no plan", "plan_usage": dict(usage)},
-                       goto="build_report")
-    print(f"\n=====The orchestrator's plan=====\n{plan_summary(plan, workspace.pages)}")
-    return Command(update={"plan": plan.model_dump(), "plan_usage": dict(usage)}, goto="start_turn")
+        return stop("the orchestrator handed in no plan", **update)
+    if state.get("brief"):
+        save_config(args.site, site, state["brief"]["path"])
+        print(f"\n=====The orchestrator's configuration, saved in {args.site}=====\n{Path(args.site).read_text()}")
+        update["site"] = site.model_dump()
+        workspace.use_site(update["site"])
+    path = plan_path(args.site)
+    save_plan(path, plan, state["crawl"]["file"], args.site)
+    again = run_command(args.site, path)
+    if problems:
+        return stop(f"the orchestrator didn't fix what was wrong in its answer: {'; '.join(problems)}. It is saved in "
+                    f"{args.site} and {path}: fix it there, then run  {again}", **update)
+    print(f"\n=====The orchestrator's plan, saved in {path}=====\n{plan_summary(plan, workspace.pages)}\n"
+          f"To run it again, as it is or once you have edited it:  {again}")
+    return Command(update={"plan": plan.model_dump(), **update}, goto="start_turn")
+
+def saved_plan(state, args, pages):
+    # --plan-from: the plan of an earlier run
+    try:
+        plan = SitePlan.model_validate(state["plan"])
+        problems = unknown_names(plan, SiteFile.model_validate(state["site"]), pages)
+    except ValidationError:
+        problems = ["it was made by an older version of the orchestrator"]
+    if problems:
+        return Command(update={"plan": None, "error": f"the plan of {args.plan_from} can't be followed: "
+                                                      + "; ".join(problems)}, goto="build_report")
+    print(f"\n=====The plan of {args.plan_from}=====\n{plan_summary(plan, pages)}")
+    return Command(goto="start_turn")
 
 async def start_turn(state: State) -> Command[Literal["call_static_tool", "split_into_parts", "build_report"]]:
     hand_offs, turn, checks = state["plan"]["hand_offs"], state.get("turn", 0), state["site"]["checks"]
@@ -55,7 +81,7 @@ async def start_turn(state: State) -> Command[Literal["call_static_tool", "split
         turn += 1
     if state.get("stopped") or turn >= len(hand_offs):
         return Command(goto="build_report")
-    agent, pages = hand_offs[turn]["agent"], hand_offs[turn]["pages"]
+    agent, pages = hand_offs[turn]["agent"], list(dict.fromkeys(hand_offs[turn]["pages"]))
     first, skills = len(state.get("tasks", [])), skills_for(agent, checks)
     tasks = [Task(task=f"t{first + number}", agent=agent, page=page_id, skills=skills)
              for number, page_id in enumerate(pages, 1)]
@@ -78,7 +104,8 @@ async def call_static_tool(call: StaticCall, runtime: Runtime[Context]):
         run = await workspace.run_static_tool(entry, site, plan)
         if not site["result"]["stop_at_first_fail"] or run["status"] != "checked" or workspace.stopped:
             return {"static_runs": [run]}
-        failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), site, plan, entry["page"])
+        failing = first_fail(workspace.static_findings(entry["check"], entry["page"]), static.check, site, plan,
+                             entry["page"])
         if not failing:
             return {"static_runs": [run]}
         why = (f"{entry['check']} found {failing.rule}" + (f" ({failing.impact})" if failing.impact else "")
@@ -91,16 +118,16 @@ async def after_static_tools(state: State) -> Command[Literal["split_into_parts"
     return Command(goto="build_report" if state.get("stopped") else "split_into_parts")
 
 async def split_into_parts(state: State, runtime: Runtime[Context]):
-    # the current agent's tasks; the items of earlier turns are kept, so item ids go on from theirs
-    workspace, agent = runtime.context.workspace, state["plan"]["hand_offs"][state["turn"]]["agent"]
+    # this turn's tasks, the last ones; the items of earlier turns are kept, so item ids go on from theirs
+    workspace, hand_off = runtime.context.workspace, state["plan"]["hand_offs"][state["turn"]]
     items, parts, reports = dict(state.get("items", {})), [], []
-    tasks = [task for task in state["tasks"] if task["agent"] == agent]
+    tasks = state["tasks"][-len(set(hand_off["pages"])):]
     for task in tasks:
         task_parts, task_reports = await workspace.split_task(task, items)
         parts += task_parts
         reports += task_reports
     new = len(items) - len(state.get("items", {}))
-    print(f"\n====={agent}: {len(tasks)} tasks in {len(parts)} parts, {new} distinct items=====")
+    print(f"\n====={hand_off['agent']}: {len(tasks)} tasks in {len(parts)} parts, {new} distinct items=====")
     return {"items": items, "parts": parts, "reports": reports}
 
 def fan_out(state: State):
